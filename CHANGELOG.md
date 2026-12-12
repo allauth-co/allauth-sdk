@@ -2,6 +2,37 @@
 
 These notes reconstruct verified public archive contents. Git import dates are not historical SDK publication dates. Unknown dates are retained as unknown.
 
+## AllAuth React SDK 2.1.0 (@allauth/react)
+
+React and Next.js apps can offer more sign-in options, share session and organisation state across components and display customer billing controls.
+
+- Enable usernames, email codes, magic links, SMS sign-in for enrolled users, popup sign-in and enterprise OpenID Connect as needed. SAML continues through the hosted flow.
+- Use the new hooks to display memberships and permissions. The server remains responsible for access decisions. The Next.js proxy keeps the existing signed request format.
+- Registration can request a Turnstile challenge. Phone enrolment and customer billing require matching service settings and provider configuration.
+- To upgrade from 2.0, replace the pinned archive and rebuild. Existing imports work unchanged. Applications on 1.x should first follow the v2 UI migration guide.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/v2.1.0/packages/react/README.md) · [Release record](https://allauth.co/releases/sdk-2-1-0)
+
+## AllAuth JavaScript SDK 1.0.0 (@allauth/js)
+
+Browser applications can use AllAuth sessions, sign-in and organisation features without a React dependency.
+
+- Install the archive and use createAllAuthClient with a same-origin proxy. Subscribe to session changes or read the current session on demand.
+- Use email, passkey or enabled provider flows and continue multi-factor challenges before showing protected data.
+- Keep credentials and access decisions on your server. The existing Next.js adapter and the new Fetch proxy both support the browser client.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/js-v1.0.0/packages/js/README.md) · [Release record](https://allauth.co/releases/sdk-js-1-0-0)
+
+## AllAuth Server SDK 1.0.0 (@allauth/server)
+
+The first AllAuth server TypeScript SDK provides a signed Fetch proxy, live session checks and organisation permission checks.
+
+- Install the archive in a server or worker with Fetch and Web Crypto. Mount createAllAuthProxy at the application’s same-origin auth route.
+- Use createAllAuthServer to check access, query the directory, manage application-owned organisations and verify webhook signatures.
+- Supply only the credentials required for each operation and keep them server-side. Existing Next.js applications can continue using their current adapter.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/server-v1.0.0/packages/server/README.md) · [Release record](https://allauth.co/releases/sdk-server-1-0-0)
+
 ## 2.0.0
 
 AllAuth’s React SDK now uses a first-party client and UI with no Better Auth package dependencies. It continues to use the existing signed proxy and authentication service.

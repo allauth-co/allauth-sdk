@@ -1,11 +1,11 @@
 name: Immutable SDK release
 on:
   push:
-    tags: ['v*']
+    tags: ['v*', 'js-v*', 'server-v*']
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing reviewed SDK version tag, including historical backfills
+        description: Existing reviewed vX.Y.Z, js-vX.Y.Z or server-vX.Y.Z SDK tag
         required: true
         type: string
 permissions:

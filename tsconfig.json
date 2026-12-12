@@ -22,7 +22,9 @@
   "include": [
     "packages/react/**/*.ts",
     "packages/react/**/*.tsx",
-    "tests/**/*.ts"
+    "tests/**/*.ts",
+    "packages/js/**/*.ts",
+    "packages/server/**/*.ts"
   ],
   "exclude": [
     "node_modules"

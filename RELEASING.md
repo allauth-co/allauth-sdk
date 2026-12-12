@@ -1,14 +1,28 @@
-# Releasing the SDK
+# Releasing AllAuth SDKs
+
+Each SDK has independent stable versions. Use the matching package directory, tag and asset name throughout the release.
+
+| Package | Source directory | Git tag | Archive |
+| --- | --- | --- | --- |
+| `@allauth/react` | `packages/react` | `vX.Y.Z` | `allauth-react-X.Y.Z.tgz` |
+| `@allauth/js` | `packages/js` | `js-vX.Y.Z` | `allauth-js-X.Y.Z.tgz` |
+| `@allauth/server` | `packages/server` | `server-vX.Y.Z` | `allauth-server-X.Y.Z.tgz` |
+
+In `releases/catalog.json`, set `package` on each new release. Historical entries without that field refer to React. Set `latestVersions.react`, `latestVersions.js` and `latestVersions.server` to each package's newest release as packages are introduced. Keep `latestVersion` equal to the newest React version for existing consumers. The repository-wide latest release link continues to select React. Use explicit tags for JavaScript and server downloads.
+
+## Checks and publication
 
 1. Make the SDK change with a focused regression test. Keep hosted platform source, deployment configuration, credentials, and private fixtures outside this repository.
-2. Bump the SDK version deliberately. Keep previously published archives and tags unchanged. Package into a new versioned `.tgz`; do not repack an existing filename.
+2. Bump the relevant SDK version deliberately. Keep previously published archives and tags unchanged. Package into a new versioned `.tgz` and never repack an existing filename.
 3. Add the archive to `releases/archives`, its checksum to `releases/checksums`, and matching metadata, grounded notes, provenance and source-file hashes to `releases/catalog.json` and `releases/integrity.json`. Update `releases/source-allowlist.json` explicitly when introducing a new packaged source file.
-4. Ensure `packages/react` exactly matches the new archive and review its checksum, source diff and notes. Changed dependency versions require `pnpm install --lockfile-only`, followed by `pnpm install --frozen-lockfile`.
-5. Commit the reviewed source and metadata and create the **local** `vVERSION` tag. Run `pnpm check` and `pnpm check:release vVERSION`; the full parity check requires that local tag. Push only after those checks pass. CI repeats archive/tag parity checks and the actual SDK regression test before publication.
+4. Check that the entire package directory exactly matches its archive. Portable packages include `dist/index.js`, `dist/index.d.ts`, their own `src/sdk-js/index.ts` or `src/sdk-server/index.ts`, the specific shared sources listed for that package, `README.md` and `package.json`. Only explicitly approved paths are allowed. Verify source and output hashes, review the notes and run `pnpm install --lockfile-only` followed by `pnpm install --frozen-lockfile` when changing dependency versions.
+5. Commit the reviewed source and metadata. Create a local tag from the table for every new package release on that commit. Run `pnpm check` and `pnpm check:release <tag>` for each new tag. Push only after all checks pass. For a single commit containing multiple releases, push all its tags together atomically so each publication job can verify the whole catalog.
 6. The release workflow creates a **draft**, uploads the archive and `.sha256` file, verifies both asset digests, and then publishes. Keep GitHub release immutability enabled. No `--clobber`, asset replacement, or published-release rewrite is used.
-7. Verify the published release reports `immutable: true`, its exact title/body/prerelease metadata matches the catalog, its two asset digests match the local files, and the source tag still matches the archive. Existing published releases are checked idempotently and left unchanged. A mismatched draft or published release stops the publisher; it is never silently overwritten. Generate the exact canonical body with `node scripts/verify-release.mjs vVERSION --notes`.
+7. Verify that the published release reports `immutable: true`, that title, body and prerelease status match the catalog, and that both asset digests and the source match the tagged files. Existing published releases are checked idempotently and left unchanged. A mismatched draft or published release stops the publisher. Generate the canonical body with `node scripts/verify-release.mjs <tag> --notes`.
 
-The historical tags were reconstructed before repository tooling was added. Their original release dates are unknown except where the catalog has retained evidence. A maintainer can backfill an existing historical tag through the workflow's manual `tag` input on `main`; the workflow verifies its exact archived source and assets without inventing an old Git or publication date.
+Only pull-request CI supports an untagged candidate. It compares the checked-out commit with the PR base, requires each base release to be retained unchanged with its existing tag, and permits only one new untagged version per package. That version must be the newest, with `dateConfidence` set to `pending` and `publishedAt` set to `null`. CI compares the candidate's archive, checksum, integrity record and recursive source tree against the checked-out commit. Local checks, main-branch CI and publication still require all tags.
+
+The historical tags were reconstructed before repository tooling was added. Their original release dates are unknown except where the catalog has retained evidence. For a historical backfill, a maintainer can use the workflow's manual `tag` input on `main`. It verifies exact archived source and assets without inventing an old Git or publication date.
 
 The repository owner enables immutable releases. GitHub's standard Actions token has contents permissions, not repository administration permissions, so CI does not change that setting or use an administrator secret. The publisher verifies the immutable flag after publication and refuses to alter existing published releases. See GitHub's [draft-first immutable release guidance](https://docs.github.com/en/repositories/releasing-projects-on-github/managing-releases-in-a-repository) and [release API](https://docs.github.com/en/rest/releases/releases).
 

@@ -8,7 +8,7 @@ function inspect(label, bytes) {
   assertPublicText(label, bytes);
   checked += 1;
 }
-for (const release of catalog.releases) for (const [name, bytes] of archiveFiles(release)) inspect(`${release.version}/${name}`, bytes);
+for (const release of catalog.releases) for (const [name, bytes] of archiveFiles(release)) inspect(`${release.tag}/${name}`, bytes);
 const tracked = git("ls-files", "--cached", "--others", "--exclude-standard", "-z").toString("utf8").split("\0").filter(Boolean);
 const allowedTopLevel = new Set([".github", ".gitignore", "packages", "releases", "scripts", "tests", "docs", "README.md", "PROVENANCE.md", "CHANGELOG.md", "RELEASING.md", "package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "tsconfig.json"]);
 for (const name of tracked) {
