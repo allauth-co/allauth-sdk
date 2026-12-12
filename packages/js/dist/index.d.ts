@@ -1,145 +1,5 @@
 import * as _$_simplewebauthn_browser0 from "@simplewebauthn/browser";
 
-//#region sdk-js/dist/index.d.ts
-//#region sdk/client-query.d.ts
-/** A safe, public error returned by the app's AllAuth proxy. */
-type AllAuthClientError$1 = {
-  code?: string;
-  message: string;
-  status: number;
-  statusText: string;
-  retryAfter?: string;
-};
-type ClientResult$1<T> = {
-  data: T | null;
-  error: null;
-} | {
-  data: null;
-  error: AllAuthClientError$1;
-};
-type QueryState$1<T, Q> = {
-  data: T | null;
-  error: AllAuthClientError$1 | null;
-  isPending: boolean;
-  isRefetching: boolean;
-  refetch: (options?: {
-    query?: Q;
-  }) => Promise<void>;
-}; //#endregion
-//#region sdk/client-passkeys.d.ts
-//#endregion
-//#region sdk/client-core.d.ts
-/** JSON attributes chosen by an application for display to its users. */
-type AllAuthPublicMetadata$1 = null | boolean | number | string | AllAuthPublicMetadata$1[] | {
-  [key: string]: AllAuthPublicMetadata$1;
-};
-/** The user returned by the cookie-only AllAuth API. */
-type AllAuthUser$1 = {
-  id: string;
-  name: string;
-  email: string;
-  emailVerified: boolean;
-  username?: string | null;
-  displayUsername?: string | null;
-  isAnonymous?: boolean | null; /** Application-owned public attributes. Private metadata is never exposed. */
-  publicMetadata?: AllAuthPublicMetadata$1;
-  image?: string | null;
-  twoFactorEnabled?: boolean | null;
-  createdAt?: string;
-  updatedAt?: string;
-};
-/** Session details without a browser-readable session credential. */
-type AllAuthSession$1 = {
-  user: AllAuthUser$1;
-  session: {
-    id: string;
-    userId: string;
-    createdAt: string;
-    updatedAt: string;
-    expiresAt: string;
-    activeOrganizationId?: string | null;
-    activeTeamId?: string | null;
-    ipAddress?: string | null;
-    userAgent?: string | null;
-  };
-};
-type AllAuthOrganization$1 = {
-  id: string;
-  name: string;
-  slug: string;
-  logo?: string | null;
-  createdAt?: string;
-  metadata?: unknown;
-};
-type AllAuthOrganizationMember$1 = {
-  id: string;
-  userId: string;
-  organizationId: string;
-  role: string;
-  createdAt?: string;
-};
-type AllAuthInvitation$1 = {
-  id: string;
-  organizationId: string;
-  email: string;
-  role: string;
-  status: string;
-  expiresAt: string;
-  inviterId?: string;
-  teamId?: string | null;
-};
-type AllAuthTeam$1 = {
-  id: string;
-  organizationId: string;
-  name: string;
-  createdAt?: string;
-  updatedAt?: string | null;
-};
-type AllAuthTeamMember$1 = {
-  id: string;
-  teamId: string;
-  userId: string;
-  createdAt?: string;
-};
-type AllAuthOrganizationRole$1 = {
-  id: string;
-  organizationId: string;
-  role: string;
-  permission: Record<string, string[]>;
-  createdAt?: string;
-  updatedAt?: string | null;
-};
-type AllAuthPermissions$1 = Record<string, readonly string[]>;
-type SessionQuery$1 = {
-  disableCookieCache?: boolean;
-  disableRefresh?: boolean;
-};
-/** Latest session data, loading flags and any error reported by the signed proxy. */
-type AllAuthSessionState$1 = QueryState$1<AllAuthSession$1, SessionQuery$1>; //#endregion
-//#region sdk/tenant-billing.d.ts
-type TenantBillingState$1 = {
-  enabled: false;
-} | {
-  enabled: true;
-  status: string;
-  active: boolean;
-  canManage: boolean;
-  canCheckout: boolean;
-  canOpenPortal: boolean;
-  plans: {
-    code: string;
-    label: string;
-  }[];
-  plan: string | null;
-  periodEnd: string | null;
-  checkedAt: string | null;
-};
-type TenantBillingScope$1 = {
-  organizationId?: string;
-}; //#endregion
-//#region sdk/helpers.d.ts
-/** Redirects stay within the embedding app, including after an OAuth callback. */
-//#endregion
 //#region sdk/client-query.d.ts
 /** A safe, public error returned by the app's AllAuth proxy. */
 type AllAuthClientError = {
@@ -275,6 +135,28 @@ type SessionQuery = {
 };
 /** Latest session data, loading flags and any error reported by the signed proxy. */
 type AllAuthSessionState = QueryState<AllAuthSession, SessionQuery>;
+/** Read permissions that a task owner may approve once each. */
+type AllAuthTaskScope = "allauth.profile.read" | "allauth.organizations.read" | "allauth.sessions.summary";
+/** An agent request for review. Treat names and reasons as untrusted text. */
+interface AllAuthAgentTask {
+  task_id: string;
+  agent_id: string;
+  agent_name: string;
+  host_name: string;
+  reason: string;
+  capabilities: AllAuthTaskScope[];
+  executed: AllAuthTaskScope[];
+  created_at: string;
+  expires_at: string;
+  status: "pending" | "approved" | "denied" | "revoked" | "expired" | "completed";
+}
+/** An account already signed in on this browser. Refresh handles after switching. */
+interface AllAuthDeviceAccount {
+  handle: string;
+  current: boolean;
+  email: string;
+  name: string;
+}
 //#endregion
 //#region sdk/helpers.d.ts
 /** Redirects stay within the embedding app, including after an OAuth callback. */
@@ -295,7 +177,14 @@ type TenantBillingState = {
   plans: {
     code: string;
     label: string;
+    perSeat?: boolean;
+    trialDays?: number;
+    entitlements?: string[];
   }[];
+  entitlements?: string[];
+  requiredSeats?: number;
+  purchasedSeats?: number | null;
+  trialEnd?: string;
   plan: string | null;
   periodEnd: string | null;
   checkedAt: string | null;
@@ -313,15 +202,15 @@ interface AllAuthBrowserOptions {
 /** Use in the browser after hydration. No network traffic starts until the first request or subscription. */
 declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   billing: {
-    state: (scope?: TenantBillingScope$1) => Promise<TenantBillingState$1>;
-    refresh: (scope?: TenantBillingScope$1) => Promise<TenantBillingState$1>;
-    checkout: (plan: string, scope?: TenantBillingScope$1) => Promise<{
+    state: (scope?: TenantBillingScope) => Promise<TenantBillingState>;
+    refresh: (scope?: TenantBillingScope) => Promise<TenantBillingState>;
+    checkout: (plan: string, scope?: TenantBillingScope) => Promise<{
       url: string | null;
     }>;
-    portal: (scope?: TenantBillingScope$1) => Promise<{
+    portal: (scope?: TenantBillingScope) => Promise<{
       url: string;
     }>;
-    check: (feature: string, scope?: TenantBillingScope$1) => Promise<{
+    check: (feature: string, scope?: TenantBillingScope) => Promise<{
       allowed: boolean;
     }>;
     trackSignup: (input: {
@@ -346,8 +235,131 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, fetchOptions?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<AllAuthSession$1>>;
-  subscribeSession(listener: (state: AllAuthSessionState$1) => void): () => void;
+  }) => Promise<ClientResult<AllAuthSession>>;
+  issueTemplateToken: (input: {
+    template: string;
+  } & {
+    fetchOptions?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    };
+  }, options?: {
+    headers?: HeadersInit | undefined;
+    signal?: AbortSignal | undefined;
+  }) => Promise<ClientResult<{
+    jwt: string;
+    expiresAt: string;
+  }>>;
+  agentTasks: {
+    list: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, fetchOptions?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      tasks: AllAuthAgentTask[];
+      analytics: Record<"executions" | "pending" | "completed" | "denied" | "revoked" | "expired", number>;
+    }>>;
+    decide: (input: {
+      task_id: string;
+      capabilities: readonly AllAuthTaskScope[];
+      action: "approve" | "deny";
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      status: "approved" | "denied";
+    }>>;
+    revoke: (input: {
+      task_id: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      status: "revoked";
+    }>>;
+  };
+  deviceAccounts: {
+    list: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, fetchOptions?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthDeviceAccount[]>>;
+    switch: (input: {
+      handle: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      success: true;
+    }>>;
+    remove: (input: {
+      handle: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      success: true;
+    }>>;
+  };
+  registration: {
+    request: (input: {
+      email: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      received: true;
+    }>>;
+    accept: (input: {
+      accepted: true;
+      url: string;
+      version: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      accepted: true;
+    }>>;
+  };
+  subscribeSession(listener: (state: AllAuthSessionState) => void): () => void;
   useOrganizationRevision: () => number;
   phone: {
     status: (input?: (Record<never, never> & {
@@ -358,7 +370,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       sms: boolean;
       suffix: string | null;
       challenge: boolean;
@@ -375,7 +387,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       id: string;
     }>>;
     verify: (input: {
@@ -389,7 +401,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     }>>;
     remove: (input?: (Record<never, never> & {
@@ -400,7 +412,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     }>>;
   };
@@ -416,11 +428,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -437,11 +449,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -458,11 +470,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -474,11 +486,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -495,11 +507,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -517,7 +529,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     }>>;
     sso: (input: {
@@ -534,7 +546,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     }>>;
@@ -564,11 +576,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -586,7 +598,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       signal?: AbortSignal | undefined;
     }) => Promise<({
       data: null;
-      error: AllAuthClientError$1;
+      error: AllAuthClientError;
     } & {
       webauthn?: {
         response: _$_simplewebauthn_browser0.AuthenticationResponseJSON;
@@ -597,10 +609,10 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
         url?: string;
         redirect?: boolean;
       } & {
-        user?: AllAuthUser$1;
+        user?: AllAuthUser;
         twoFactorRedirect?: boolean;
         twoFactorMethods?: string[];
-      } & Partial<AllAuthSession$1>) | null;
+      } & Partial<AllAuthSession>) | null;
       error: null;
     } & {
       webauthn?: {
@@ -609,7 +621,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       } | undefined;
     }) | {
       data: null;
-      error: AllAuthClientError$1 | null;
+      error: AllAuthClientError | null;
     }>;
   };
   signUp: {
@@ -630,8 +642,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
-      user: AllAuthUser$1;
+    }) => Promise<ClientResult<{
+      user: AllAuthUser;
     }>>;
   };
   signOut: (input?: (Record<never, never> & {
@@ -642,7 +654,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }) | undefined, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     success: boolean;
   }>>;
   requestPasswordReset: (input: {
@@ -656,7 +668,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   } & {
     message?: string;
@@ -672,7 +684,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   updateUser: (input: {
@@ -688,7 +700,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   changePassword: (input: {
@@ -703,8 +715,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
-    user: AllAuthUser$1;
+  }) => Promise<ClientResult<{
+    user: AllAuthUser;
   }>>;
   setPassword: (input: {
     newPassword: string;
@@ -716,7 +728,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   changeEmail: (input: {
@@ -730,7 +742,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   deleteUser: (input: {
@@ -745,7 +757,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   } & {
     message?: string;
@@ -758,7 +770,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }) | undefined, fetchOptions?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     id: string;
     providerId: string;
     accountId: string;
@@ -790,11 +802,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     url?: string;
     redirect?: boolean;
   } & {
-    user?: AllAuthUser$1;
+    user?: AllAuthUser;
     twoFactorRedirect?: boolean;
     twoFactorMethods?: string[];
   }>>;
@@ -809,7 +821,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   isUsernameAvailable: (input: {
@@ -822,7 +834,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     available: boolean;
   }>>;
   deleteAnonymousUser: (input?: (Record<never, never> & {
@@ -833,7 +845,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }) | undefined, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   sendVerificationEmail: (input: {
@@ -847,7 +859,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }, options?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     status: boolean;
   }>>;
   verifyEmail: (options?: (ClientQueryOptions<{
@@ -861,11 +873,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   }) | undefined, fetchOptions?: {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
-  }) => Promise<ClientResult$1<{
+  }) => Promise<ClientResult<{
     url?: string;
     redirect?: boolean;
   } & {
-    user: AllAuthUser$1 | null;
+    user: AllAuthUser | null;
     status: boolean;
   }>>;
   emailOtp: {
@@ -880,7 +892,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
     checkVerificationOtp: (input: {
@@ -895,7 +907,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
     verifyEmail: (input: {
@@ -909,11 +921,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -927,7 +939,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
     resetPassword: (input: {
@@ -942,7 +954,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
     requestEmailChange: (input: {
@@ -956,7 +968,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
     changeEmail: (input: {
@@ -970,11 +982,101 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
   };
   organization: {
+    enrollment: {
+      discover: () => Promise<ClientResult<{
+        offers: ({
+          organizationId: string;
+        } & {
+          name: string;
+          mode: "invitation" | "suggestion";
+          pending: boolean;
+        })[];
+      }>>;
+      profile: (organizationId: string) => Promise<ClientResult<{
+        publicMetadata: Record<string, unknown>;
+        roleSet: string | null;
+        applicationRole: string | null;
+      }>>;
+      accept: (organizationId: string) => Promise<ClientResult<{
+        member: AllAuthOrganizationMember;
+      }>>;
+      request: (organizationId: string) => Promise<ClientResult<{
+        pending: true;
+      }>>;
+      withdraw: (organizationId: string) => Promise<ClientResult<{
+        success: true;
+      }>>;
+      queue: (organizationId: string, offset?: number) => Promise<ClientResult<{
+        requests: {
+          id: string;
+          email: string;
+          createdAt: string;
+        }[];
+        more: boolean;
+      }>>;
+      review: (organizationId: string, requestId: string, decision: "approve" | "reject") => Promise<ClientResult<{
+        member: AllAuthOrganizationMember;
+      } | {
+        success: true;
+      }>>;
+    };
+    accessKeys: {
+      list: (organizationId: string) => Promise<ClientResult<{
+        keys: ({
+          organizationId: string;
+        } & {
+          id: string;
+          name: string;
+          audience: string;
+          scopes: string[];
+          expiresAt: string;
+        })[];
+      }>>;
+      create: (input: {
+        organizationId: string;
+      } & {
+        name: string;
+        audience: string;
+        scopes: string[];
+        expiresInDays?: number;
+      }) => Promise<ClientResult<{
+        credential: {
+          organizationId: string;
+        } & {
+          id: string;
+          name: string;
+          audience: string;
+          scopes: string[];
+          expiresAt: string;
+        };
+        key: string;
+      }>>;
+      rotate: (input: {
+        organizationId: string;
+      } & {
+        id: string;
+        expiresInDays?: number;
+      }) => Promise<ClientResult<{
+        credential: {
+          organizationId: string;
+        } & {
+          id: string;
+          name: string;
+          audience: string;
+          scopes: string[];
+          expiresAt: string;
+        };
+        key: string;
+      }>>;
+      revoke: (organizationId: string, id: string) => Promise<ClientResult<{
+        revoked: true;
+      }>>;
+    };
     list: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -983,7 +1085,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganization$1[]>>;
+    }) => Promise<ClientResult<AllAuthOrganization[]>>;
     getFullOrganization: (options?: (ClientQueryOptions<{
       organizationId?: string;
     } & {
@@ -997,10 +1099,10 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganization$1 & {
-      members: AllAuthOrganizationMember$1[];
-      invitations: AllAuthInvitation$1[];
-      teams: AllAuthTeam$1[];
+    }) => Promise<ClientResult<AllAuthOrganization & {
+      members: AllAuthOrganizationMember[];
+      invitations: AllAuthInvitation[];
+      teams: AllAuthTeam[];
     }>>;
     getActiveMember: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
       fetchOptions?: {
@@ -1010,7 +1112,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganizationMember$1>>;
+    }) => Promise<ClientResult<AllAuthOrganizationMember>>;
     getActiveMemberRole: (options?: (ClientQueryOptions<{
       organizationId?: string;
     } & {
@@ -1024,7 +1126,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       role: string;
     }>>;
     getInvitation: (options?: (ClientQueryOptions<{
@@ -1037,7 +1139,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthInvitation$1 & {
+    }) => Promise<ClientResult<AllAuthInvitation & {
       organizationName: string;
       organizationSlug: string;
       inviterEmail: string;
@@ -1052,7 +1154,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthInvitation$1[]>>;
+    }) => Promise<ClientResult<AllAuthInvitation[]>>;
     listUserInvitations: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -1061,7 +1163,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<(AllAuthInvitation$1 & {
+    }) => Promise<ClientResult<(AllAuthInvitation & {
       organizationName: string;
       organizationSlug?: string;
       inviterEmail?: string;
@@ -1085,9 +1187,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
-      members: (AllAuthOrganizationMember$1 & {
-        user: Pick<AllAuthUser$1, "id" | "name" | "email" | "image">;
+    }) => Promise<ClientResult<{
+      members: (AllAuthOrganizationMember & {
+        user: Pick<AllAuthUser, "id" | "name" | "email" | "image">;
       })[];
       total: number;
     }>>;
@@ -1101,7 +1203,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganizationRole$1[]>>;
+    }) => Promise<ClientResult<AllAuthOrganizationRole[]>>;
     getRole: (options?: (ClientQueryOptions<{
       organizationId?: string;
     } & ({
@@ -1118,7 +1220,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganizationRole$1>>;
+    }) => Promise<ClientResult<AllAuthOrganizationRole>>;
     listTeams: (options?: (ClientQueryOptions<{
       organizationId?: string;
     }> & {
@@ -1129,7 +1231,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeam$1[]>>;
+    }) => Promise<ClientResult<AllAuthTeam[]>>;
     listUserTeams: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -1138,7 +1240,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeam$1[]>>;
+    }) => Promise<ClientResult<AllAuthTeam[]>>;
     listTeamMembers: (options?: (ClientQueryOptions<{
       teamId?: string;
     }> & {
@@ -1149,7 +1251,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeamMember$1[]>>;
+    }) => Promise<ClientResult<AllAuthTeamMember[]>>;
     checkSlug: (input: {
       slug: string;
     } & {
@@ -1160,13 +1262,13 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     }>>;
     hasPermission: (input: {
       organizationId?: string;
     } & {
-      permissions: AllAuthPermissions$1;
+      permissions: AllAuthPermissions;
     } & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -1175,7 +1277,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
       error?: string | null;
     }>>;
@@ -1189,8 +1291,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
-      member: AllAuthOrganizationMember$1;
+    }) => Promise<ClientResult<{
+      member: AllAuthOrganizationMember;
     }>>;
     create: (input: {
       name: string;
@@ -1206,13 +1308,13 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganization$1 & {
-      members: AllAuthOrganizationMember$1[];
+    }) => Promise<ClientResult<AllAuthOrganization & {
+      members: AllAuthOrganizationMember[];
     }>>;
     update: (input: {
       organizationId?: string;
     } & {
-      data: Partial<Pick<AllAuthOrganization$1, "name" | "slug" | "logo" | "metadata">>;
+      data: Partial<Pick<AllAuthOrganization, "name" | "slug" | "logo" | "metadata">>;
     } & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -1221,7 +1323,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganization$1>>;
+    }) => Promise<ClientResult<AllAuthOrganization>>;
     delete: (input: {
       organizationId: string;
     } & {
@@ -1232,7 +1334,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganization$1>>;
+    }) => Promise<ClientResult<AllAuthOrganization>>;
     setActive: (input?: ({
       organizationId?: string | null;
       organizationSlug?: string;
@@ -1244,7 +1346,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganization$1>>;
+    }) => Promise<ClientResult<AllAuthOrganization>>;
     inviteMember: (input: {
       organizationId?: string;
     } & {
@@ -1260,7 +1362,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthInvitation$1>>;
+    }) => Promise<ClientResult<AllAuthInvitation>>;
     acceptInvitation: (input: {
       invitationId: string;
     } & {
@@ -1271,9 +1373,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
-      invitation: AllAuthInvitation$1;
-      member: AllAuthOrganizationMember$1;
+    }) => Promise<ClientResult<{
+      invitation: AllAuthInvitation;
+      member: AllAuthOrganizationMember;
     }>>;
     rejectInvitation: (input: {
       invitationId: string;
@@ -1285,8 +1387,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
-      invitation: AllAuthInvitation$1;
+    }) => Promise<ClientResult<{
+      invitation: AllAuthInvitation;
       member: null;
     }>>;
     cancelInvitation: (input: {
@@ -1299,7 +1401,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthInvitation$1>>;
+    }) => Promise<ClientResult<AllAuthInvitation>>;
     updateMemberRole: (input: {
       organizationId?: string;
     } & {
@@ -1313,7 +1415,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganizationMember$1>>;
+    }) => Promise<ClientResult<AllAuthOrganizationMember>>;
     removeMember: (input: {
       organizationId?: string;
     } & {
@@ -1326,8 +1428,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
-      member: AllAuthOrganizationMember$1;
+    }) => Promise<ClientResult<{
+      member: AllAuthOrganizationMember;
     }>>;
     leave: (input: {
       organizationId: string;
@@ -1339,7 +1441,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthOrganizationMember$1>>;
+    }) => Promise<ClientResult<AllAuthOrganizationMember>>;
     createTeam: (input: {
       organizationId?: string;
     } & {
@@ -1352,7 +1454,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeam$1>>;
+    }) => Promise<ClientResult<AllAuthTeam>>;
     updateTeam: (input: {
       organizationId?: string;
     } & {
@@ -1370,7 +1472,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeam$1>>;
+    }) => Promise<ClientResult<AllAuthTeam>>;
     removeTeam: (input: {
       organizationId?: string;
     } & {
@@ -1383,7 +1485,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       message: string;
     }>>;
     setActiveTeam: (input?: ({
@@ -1396,7 +1498,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeam$1>>;
+    }) => Promise<ClientResult<AllAuthTeam>>;
     addTeamMember: (input: {
       organizationId?: string;
     } & {
@@ -1411,7 +1513,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthTeamMember$1>>;
+    }) => Promise<ClientResult<AllAuthTeamMember>>;
     removeTeamMember: (input: {
       organizationId?: string;
     } & {
@@ -1426,14 +1528,14 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       message: string;
     }>>;
     createRole: (input: {
       organizationId?: string;
     } & {
       role: string;
-      permission: AllAuthPermissions$1;
+      permission: AllAuthPermissions;
     } & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -1442,10 +1544,10 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
-      roleData: AllAuthOrganizationRole$1;
-      statements: AllAuthPermissions$1;
+      roleData: AllAuthOrganizationRole;
+      statements: AllAuthPermissions;
     }>>;
     updateRole: (input: ({
       organizationId?: string;
@@ -1458,7 +1560,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) & {
       data: {
         roleName?: string;
-        permission?: AllAuthPermissions$1;
+        permission?: AllAuthPermissions;
       };
     })) & {
       fetchOptions?: {
@@ -1468,9 +1570,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
-      roleData: AllAuthOrganizationRole$1;
+      roleData: AllAuthOrganizationRole;
     }>>;
     deleteRole: (input: ({
       organizationId?: string;
@@ -1488,7 +1590,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       success: boolean;
     }>>;
   };
@@ -1504,7 +1606,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       method: string;
       totpURI: string;
       backupCodes: string[];
@@ -1519,7 +1621,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     }>>;
     verifyTotp: (input: {
@@ -1533,11 +1635,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -1554,11 +1656,11 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
     } & {
-      user?: AllAuthUser$1;
+      user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
@@ -1572,7 +1674,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     } & {
       backupCodes: string[];
@@ -1587,7 +1689,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       totpURI: string;
     }>>;
   };
@@ -1613,14 +1715,14 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
         url?: string;
         redirect?: boolean;
       } & {
-        user?: AllAuthUser$1;
+        user?: AllAuthUser;
         twoFactorRedirect?: boolean;
         twoFactorMethods?: string[];
-      } & Partial<AllAuthSession$1>>) | null;
+      } & Partial<AllAuthSession>>) | null;
       error: null;
     } | {
       data: null;
-      error: AllAuthClientError$1 | null;
+      error: AllAuthClientError | null;
     }>;
     deletePasskey: (input: {
       id: string;
@@ -1632,7 +1734,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       status: boolean;
     }>>;
     updatePasskey: (input: {
@@ -1646,7 +1748,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }, options?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<{
+    }) => Promise<ClientResult<{
       passkey: AllAuthPasskey;
     }>>;
     listUserPasskeys: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
@@ -1657,10 +1759,10 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) | undefined, fetchOptions?: {
       headers?: HeadersInit | undefined;
       signal?: AbortSignal | undefined;
-    }) => Promise<ClientResult$1<AllAuthPasskey[]>>;
+    }) => Promise<ClientResult<AllAuthPasskey[]>>;
   };
 };
 /** The framework-independent client returned by createAllAuthClient. */
 type AllAuthClient = ReturnType<typeof createAllAuthClient>;
 //#endregion
-export { AllAuthBrowserOptions, AllAuthClient, type AllAuthClientError, type AllAuthInvitation, type AllAuthOrganization, type AllAuthOrganizationMember, type AllAuthOrganizationRole, type AllAuthPasskey, type AllAuthPermissions, type AllAuthSession, type AllAuthSessionState, type AllAuthTeam, type AllAuthTeamMember, type AllAuthUser, type ClientResult, type TenantBillingScope, type TenantBillingState, appCallback, appPath, createAllAuthClient };
+export { type AllAuthAgentTask, AllAuthBrowserOptions, AllAuthClient, type AllAuthClientError, type AllAuthDeviceAccount, type AllAuthInvitation, type AllAuthOrganization, type AllAuthOrganizationMember, type AllAuthOrganizationRole, type AllAuthPasskey, type AllAuthPermissions, type AllAuthSession, type AllAuthSessionState, type AllAuthTaskScope, type AllAuthTeam, type AllAuthTeamMember, type AllAuthUser, type ClientResult, type TenantBillingScope, type TenantBillingState, appCallback, appPath, createAllAuthClient };

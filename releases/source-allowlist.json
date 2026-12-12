@@ -15,6 +15,7 @@
     "client-passkeys.ts",
     "client-query.ts",
     "client.ts",
+    "device-accounts.tsx",
     "dialog.tsx",
     "google-icon.ts",
     "header.css",

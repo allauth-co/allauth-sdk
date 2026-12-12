@@ -2,6 +2,36 @@
 
 These notes reconstruct verified public archive contents. Git import dates are not historical SDK publication dates. Unknown dates are retained as unknown.
 
+## AllAuth React SDK 2.2.0 (@allauth/react)
+
+React and Next.js applications can present registration controls, switch signed-in accounts and review project access from a matching signed proxy.
+
+- Use the SignUp form for waitlist requests and versioned terms. AccountSwitcher lets a user move between verified accounts already signed in on the same browser.
+- Use the client to review agent tasks, respond to verified-domain invitations, manage organisation keys and request a configured token template. The billing panel shows trial and seat coverage when available.
+- Upgrade the client and Next.js proxy together, then rebuild. Use a service with the corresponding features enabled. Existing adapters and pinned versions remain available.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/v2.2.0/packages/react/README.md) · [Release record](https://allauth.co/releases/sdk-2-2-0)
+
+## AllAuth JavaScript SDK 1.1.0 (@allauth/js)
+
+Browser JavaScript applications can handle registration policies, account switching, agent consent and organisation access with a matching same-origin proxy.
+
+- Use registration and deviceAccounts for custom browser flows. Refresh account-specific data after switching.
+- Review task permissions explicitly, discover domain offers, manage organisation keys or request a configured template token. Treat billing information in the browser as display data.
+- Install the new archive, rebuild and upgrade the signed proxy to the matching server or React adapter. Existing methods are retained.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/js-v1.1.0/packages/js/README.md) · [Release record](https://allauth.co/releases/sdk-js-1-1-0)
+
+## AllAuth Server SDK 1.1.0 (@allauth/server)
+
+The server TypeScript SDK adds machine authentication and signed subscription checks alongside the existing project session and permission APIs.
+
+- Use the issuing machine to mint short-lived tokens. Verify the expected audience and required scopes with the receiving machine. Organisation keys also require an explicit organisation ID.
+- Keep billing and machine credentials separate. Use billing.guard for subscription requirements. Sending metered usage or seat changes can affect customer charges.
+- Install the archive and rebuild. New methods and signed browser routes need the corresponding service release. Existing session, directory and webhook methods are retained.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/server-v1.1.0/packages/server/README.md) · [Release record](https://allauth.co/releases/sdk-server-1-1-0)
+
 ## AllAuth React SDK 2.1.0 (@allauth/react)
 
 React and Next.js apps can offer more sign-in options, share session and organisation state across components and display customer billing controls.

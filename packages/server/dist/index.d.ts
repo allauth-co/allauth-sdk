@@ -53,6 +53,10 @@ interface AllAuthServerOptions {
   directoryKey?: string;
   /** A separate organizations:manage credential for this project. */
   organizationsKey?: string;
+  /** Credential of a single machine in this environment. Never expose it in a browser. */
+  machineKey?: string;
+  /** Separate tenant billing usage key. This can act on all billing subjects in the project. */
+  billingKey?: string;
   /** Optional trusted Fetch implementation, e.g. a worker service binding. */
   fetch?: (url: string, init: RequestInit) => Promise<Response>;
 }
@@ -193,11 +197,109 @@ type ManagedMember = ManagedActor & {
   memberId: string;
 };
 type ManagedRole = "member" | "admin";
+/** Explicit authorization requirements from the receiving service. */
+interface MachineAccess {
+  audience: string;
+  scopes: readonly string[];
+}
+/** Identify exactly one authenticated customer in this application. */
+type BillingSubject = {
+  userId: string;
+  organizationId?: never;
+} | {
+  organizationId: string;
+  userId?: never;
+};
+/** Every specified requirement must pass. */
+type BillingRequirements = {
+  plan?: string;
+  entitlement?: string;
+  minimumSeats?: number;
+} & ({
+  plan: string;
+} | {
+  entitlement: string;
+} | {
+  minimumSeats: number;
+});
+/** A provider operation identified by a stable application event ID. */
+interface BillingEvent {
+  feature: string;
+  value: number;
+  idempotencyKey: string;
+}
 /** Create a project-scoped server client. No caller-supplied URL, token or HTTP headers select authority. */
 declare function createAllAuthServer(options: AllAuthServerOptions): {
   getSession: (request: Request, {
     responseHeaders
   }?: SessionOptions) => Promise<AllAuthServerSession | null>;
+  billing: {
+    /** Check an entitlement, plan or seat threshold on a current subscription. */guard(subject: BillingSubject, {
+      plan,
+      entitlement,
+      minimumSeats
+    }: BillingRequirements): Promise<boolean>; /** Ask the configured billing service for feature access. */
+    check(subject: BillingSubject, feature: string): Promise<boolean>; /** Record positive usage with an idempotency key. May incur customer charges. */
+    usage: (subject: BillingSubject, event: BillingEvent) => Promise<{
+      queued: boolean;
+    }>; /** Set absolute headcount on a supported provider. May incur customer charges. */
+    seats: (subject: BillingSubject, event: BillingEvent) => Promise<{
+      queued: boolean;
+    }>;
+  };
+  machines: {
+    /** Issue a short-lived token for an administrator-approved audience and scope set. */issue({
+      audience,
+      scopes,
+      expiresInSeconds
+    }: MachineAccess & {
+      expiresInSeconds?: number;
+    }): Promise<{
+      token: string;
+      machineId: string;
+      id: string;
+      audience: string;
+      scopes: string[];
+      expiresAt: string;
+    }>; /** Introspect a machine token with the intended recipient's own machine key. */
+    verify({
+      token,
+      audience,
+      scopes
+    }: MachineAccess & {
+      token: string;
+    }): Promise<{
+      machineId: string;
+      id: string;
+      audience: string;
+      scopes: string[];
+      expiresAt: string;
+      kind: "machine";
+    }>; /** Introspect an organization-owned key against a trusted tenant and receiving machine. */
+    verifyOrganizationKey({
+      key: credential,
+      organizationId,
+      audience,
+      scopes
+    }: MachineAccess & {
+      key: string;
+      organizationId: string;
+    }): Promise<{
+      organizationId: string;
+      id: string;
+      audience: string;
+      scopes: string[];
+      expiresAt: string;
+      kind: "organization";
+    }>; /** Revoke one token as its issuer or its audience. */
+    revoke({
+      id
+    }: {
+      id: string;
+    }): Promise<{
+      revoked: true;
+    }>;
+  };
   requireSession: (request: Request, guard?: SessionGuardOptions) => Promise<AllAuthServerSession>;
   hasPermission: (request: Request, {
     organizationId,
@@ -286,4 +388,4 @@ interface VerifiedWebhook {
 /** Verify the exact request bytes and a five-minute signing window before parsing an AllAuth webhook. */
 declare function verifyWebhook(request: Request, secret: string): Promise<VerifiedWebhook>;
 //#endregion
-export { type AllAuthBrokerTwoFactorOptions, AllAuthProxyOptions, AllAuthServer, AllAuthServerError, AllAuthServerOptions, AllAuthServerSession, type AllAuthSupportAccessOptions, DirectoryOrganization, DirectoryPage, DirectoryRole, DirectoryUser, ManagedActor, ManagedInvitation, ManagedOrganization, MemberQuery, OperatorOverride, OrganizationMember, OrganizationPermission, PageOptions, SessionGuardOptions, SessionOptions, VerifiedWebhook, createAllAuthProxy, createAllAuthServer, isAllAuthServerError, verifyWebhook };
+export { type AllAuthBrokerTwoFactorOptions, AllAuthProxyOptions, AllAuthServer, AllAuthServerError, AllAuthServerOptions, AllAuthServerSession, type AllAuthSupportAccessOptions, BillingEvent, BillingRequirements, BillingSubject, DirectoryOrganization, DirectoryPage, DirectoryRole, DirectoryUser, MachineAccess, ManagedActor, ManagedInvitation, ManagedOrganization, MemberQuery, OperatorOverride, OrganizationMember, OrganizationPermission, PageOptions, SessionGuardOptions, SessionOptions, VerifiedWebhook, createAllAuthProxy, createAllAuthServer, isAllAuthServerError, verifyWebhook };

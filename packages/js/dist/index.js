@@ -295,6 +295,7 @@ const sessionActions = new Set([
 ]);
 const organizationListActions = new Set([
 	"organization/join-managed",
+	"organization/enrollment",
 	"organization/create",
 	"organization/update",
 	"organization/delete",
@@ -303,6 +304,7 @@ const organizationListActions = new Set([
 	"organization/accept-invitation"
 ]);
 const identityActions = new Set([
+	"sdk/device-accounts/switch",
 	"sign-in/phone-number",
 	"sign-in/email",
 	"sign-in/username",
@@ -474,7 +476,60 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 		};
 		return result;
 	};
+	const enroll = "organization/enrollment";
+	const keys = "organization/access-keys";
 	const organization = {
+		/** Discover offers for a verified domain and manage membership requests. */
+		enrollment: {
+			discover: () => post(enroll)({ action: "discover" }),
+			profile: (organizationId) => post(enroll)({
+				action: "profile",
+				organizationId
+			}),
+			accept: (organizationId) => post(enroll)({
+				action: "accept",
+				organizationId
+			}),
+			request: (organizationId) => post(enroll)({
+				action: "request",
+				organizationId
+			}),
+			withdraw: (organizationId) => post(enroll)({
+				action: "withdraw",
+				organizationId
+			}),
+			queue: (organizationId, offset = 0) => post(enroll)({
+				action: "queue",
+				organizationId,
+				offset
+			}),
+			review: (organizationId, requestId, decision) => post(enroll)({
+				action: "review",
+				organizationId,
+				requestId,
+				decision
+			})
+		},
+		/** Manage organization credentials as the current user. Create and rotate return the secret once. */
+		accessKeys: {
+			list: (organizationId) => post(keys)({
+				action: "list",
+				organizationId
+			}),
+			create: (input) => post(keys)({
+				...input,
+				action: "create"
+			}),
+			rotate: (input) => post(keys)({
+				...input,
+				action: "rotate"
+			}),
+			revoke: (organizationId, id) => post(keys)({
+				organizationId,
+				id,
+				action: "revoke"
+			})
+		},
 		list: get("organization/list"),
 		getFullOrganization: get("organization/get-full-organization"),
 		getActiveMember: get("organization/get-active-member"),
@@ -551,6 +606,7 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 	}
 	function invalidateAfterSuccess(endpoint, method, data) {
 		if (data?.twoFactorRedirect === true) return;
+		if (endpoint === "organization/access-keys" || endpoint === "organization/enrollment" && !data?.member) return;
 		if (identityActions.has(endpoint)) {
 			invalidateIdentity(true);
 			broadcastSessionChange();
@@ -567,6 +623,25 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 	const ceremonies = createPasskeyActions(request);
 	return {
 		getSession,
+		/** Issue a short-lived token for a configured application audience. Keep the result in memory. */
+		issueTemplateToken: post("jwt-templates/issue"),
+		/** Present the exact requested capabilities for an explicit owner decision. */
+		agentTasks: {
+			list: get("agent/tasks"),
+			decide: post("agent/tasks/decide"),
+			revoke: post("agent/tasks/revoke")
+		},
+		/** Switch between verified browser accounts without reading their credentials. */
+		deviceAccounts: {
+			list: get("sdk/device-accounts"),
+			switch: post("sdk/device-accounts/switch"),
+			remove: post("sdk/device-accounts/remove")
+		},
+		/** Submit a waitlist request or record explicit acceptance of the displayed terms. */
+		registration: {
+			request: post("registration/request"),
+			accept: post("registration/accept")
+		},
 		/** Observe the session while this page is active. Returns a cleanup function. */
 		subscribeSession(listener) {
 			const previous = session.read();
