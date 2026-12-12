@@ -1,4 +1,4 @@
-//#region sdk/helpers.ts
+// sdk/helpers.ts
 /** A browser proxy path must never target another origin or escape its route. */
 function proxyBasePath(value = "/api/allauth") {
 	if (!/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(value)) throw new Error("AllAuth basePath must be a same-origin API path.");
@@ -11,13 +11,12 @@ function appPath(value = "/") {
 	if (parsed.origin !== "https://allauth.invalid") throw new Error("AllAuth navigation URLs must stay within your app.");
 	return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
-//#endregion
-//#region sdk/proxy-transport.ts
-const encoder$2 = new TextEncoder();
-const hex = (buffer) => Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
+// sdk/proxy-transport.ts
+const encoder$3 = new TextEncoder();
+const hex$1 = (buffer) => Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, "0")).join("");
 /** Digest exact bytes using the same encoding as the project and broker verifiers. */
 async function sha256Hex(bytes) {
-	return hex(await crypto.subtle.digest("SHA-256", bytes));
+	return hex$1(await crypto.subtle.digest("SHA-256", bytes));
 }
 /** Match strict decimal IPv4 or an unbracketed IPv6 literal, including a scoped host address. */
 function isProxyIP(value) {
@@ -41,7 +40,7 @@ function isProxyIP(value) {
 async function signProxyRequest(headers, secret, target, method, origin, ip, bytes) {
 	if (ip && !isProxyIP(ip)) throw new Error("Invalid hosting provider address");
 	const timestamp = String(Math.floor(Date.now() / 1e3));
-	const key = await crypto.subtle.importKey("raw", encoder$2.encode(secret), {
+	const key = await crypto.subtle.importKey("raw", encoder$3.encode(secret), {
 		name: "HMAC",
 		hash: "SHA-256"
 	}, false, ["sign"]);
@@ -53,11 +52,11 @@ async function signProxyRequest(headers, secret, target, method, origin, ip, byt
 		ip,
 		await sha256Hex(bytes)
 	].join("\n");
-	const signature = await crypto.subtle.sign("HMAC", key, encoder$2.encode(message));
+	const signature = await crypto.subtle.sign("HMAC", key, encoder$3.encode(message));
 	headers.set("allauth-proxy-timestamp", timestamp);
 	headers.set("allauth-proxy-origin", origin);
 	headers.set("allauth-proxy-ip", ip);
-	headers.set("allauth-proxy-signature", hex(signature));
+	headers.set("allauth-proxy-signature", hex$1(signature));
 }
 /** Fetch and Workers expose repeated Set-Cookie fields through different native APIs. */
 function responseCookies(headers) {
@@ -67,8 +66,7 @@ function responseCookies(headers) {
 	if (!cookies) throw new Error("This runtime cannot read separate Set-Cookie fields.");
 	return cookies;
 }
-//#endregion
-//#region sdk/broker-two-factor-server.ts
+// sdk/broker-two-factor-server.ts
 /** Server-only browser binding and ticket cookies; central AllAuth cookies never enter the app. */
 function createBrokerTwoFactorRoutes(project, app, remote, configuration) {
 	const signIn = new URL(appPath(configuration.signInUrl), app.origin);
@@ -110,7 +108,7 @@ function createBrokerTwoFactorRoutes(project, app, remote, configuration) {
 			const destination = new URL(data.url, remote.origin);
 			if (destination.origin !== remote.origin || destination.pathname !== "/api/auth/oauth2/authorize") return data;
 			if (new URL(destination.searchParams.get("redirect_uri") || "/", remote.origin).href !== `${app.origin}/api/allauth/callback/allauth`) return data;
-			const binding = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
+			const binding = Array.from(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 			destination.searchParams.set("allauth_mfa", "app-v1");
 			destination.searchParams.set("allauth_mfa_binding", await sha256Hex(new TextEncoder().encode(binding)));
 			headers.append("set-cookie", `${prefix}broker_mfa_binding=${binding}; Max-Age=600${attributes}`);
@@ -132,8 +130,7 @@ function createBrokerTwoFactorRoutes(project, app, remote, configuration) {
 		}
 	};
 }
-//#endregion
-//#region sdk/oauth-popup.ts
+// sdk/oauth-popup.ts
 /** A static completion page for both proxy and hosted flows. No credentials or scripts. */
 function popupCompletion() {
 	return new Response("Return to your original window to continue.", { headers: {
@@ -144,8 +141,115 @@ function popupCompletion() {
 		"x-content-type-options": "nosniff"
 	} });
 }
-//#endregion
-//#region sdk/support-server.ts
+// sdk/satellite-server.ts
+const path = "/api/allauth/satellite/";
+const token = /^[a-f0-9]{64}$/;
+const encoder$2 = new TextEncoder();
+const hex = (bytes) => Array.from(bytes, (n) => n.toString(16).padStart(2, "0")).join("");
+const origin$1 = (value) => {
+	const url = new URL(value);
+	if (url.protocol !== "https:" || url.origin !== value || value.includes("*")) throw new TypeError("Use exact HTTPS satellite origins.");
+	return value;
+};
+function reply(status, location) {
+	const headers = new Headers({
+		"cache-control": "no-store",
+		"referrer-policy": "no-referrer",
+		"content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+		"x-frame-options": "DENY"
+	});
+	if (location) headers.set("location", location);
+	return new Response(null, {
+		status,
+		headers
+	});
+}
+function cookie(request, name) {
+	const matches = (request.headers.get("cookie") ?? "").split(";").map((x) => x.trim()).filter((x) => x.startsWith(name + "="));
+	return matches.length === 1 ? matches[0].slice(name.length + 1) : matches.length ? null : void 0;
+}
+/** Bind the initiating browser to both endpoints without putting its session or verifier in a URL. */
+function createSatelliteRoutes(app, project, proxySecret, options, exchange, cookies) {
+	const primary = origin$1(options.primaryOrigin);
+	const targets = new Set(options.satelliteOrigins.map(origin$1));
+	const here = app.origin;
+	const destination = new URL(options.returnPath ?? "/", here);
+	if (!targets.size || targets.size > 10 || targets.has(primary) || here !== primary && !targets.has(here) || destination.origin !== here || destination.username || destination.password || destination.pathname.startsWith(path) || destination.href !== here + (options.returnPath ?? "/")) throw new TypeError("Check the primary, satellite origins and fixed local return path.");
+	const stateName = "__Host-allauth-" + project + "-satellite";
+	const sessionName = "__Secure-allauth_project_" + project + ".session_token";
+	const signingKey = crypto.subtle.importKey("raw", encoder$2.encode(proxySecret), {
+		name: "HMAC",
+		hash: "SHA-256"
+	}, false, ["sign", "verify"]);
+	const message = (target, time, challenge) => encoder$2.encode(JSON.stringify([
+		"allauth-satellite-v1",
+		project,
+		primary,
+		target,
+		time,
+		challenge
+	]));
+	const stateCookie = (value) => stateName + "=" + value + "; Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=" + (value ? 90 : 0);
+	return async (request, endpoint) => {
+		const url = new URL(request.url);
+		if (url.origin !== here || url.search || url.hash || url.pathname !== "/api/allauth/" + endpoint || request.headers.has("authorization") || !["", "document"].includes(request.headers.get("sec-fetch-dest") ?? "")) return reply(403);
+		const session = cookie(request, sessionName);
+		const [, route, ...params] = endpoint.split("/");
+		if (route === "start" && here !== primary && request.method === "POST" && !params.length) {
+			if (request.headers.get("origin") !== here || session !== void 0) return reply(403);
+			const verifier = hex(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32)));
+			const challenge = await sha256Hex(encoder$2.encode(verifier));
+			const time = String(Date.now());
+			const mac = hex(new Uint8Array(await crypto.subtle.sign("HMAC", await signingKey, message(here, time, challenge))));
+			const result = reply(303, primary + "/api/allauth/satellite/authorize/" + [
+				await sha256Hex(encoder$2.encode(here)),
+				time,
+				challenge,
+				mac
+			].join("/"));
+			result.headers.append("set-cookie", stateCookie(verifier));
+			return result;
+		}
+		if (request.method !== "GET") return reply(403);
+		if (route === "authorize" && here === primary && session && params.length === 4) {
+			const [id, time, challenge, mac] = params;
+			if (!id || !time || !challenge || !mac || !token.test(id) || !token.test(challenge) || !token.test(mac) || !/^\d{13}$/.test(time) || Math.abs(Date.now() - Number(time)) > 6e4) return reply(403);
+			for (const target of targets) {
+				if (await sha256Hex(encoder$2.encode(target)) !== id) continue;
+				const signature = Uint8Array.from(mac.match(/../g), (n) => Number.parseInt(n, 16));
+				if (!await crypto.subtle.verify("HMAC", await signingKey, signature, message(target, time, challenge))) return reply(403);
+				const response = await exchange(request, {
+					action: "issue",
+					target,
+					challenge
+				}, sessionName + "=" + session);
+				if (!response.ok) return reply(403);
+				const data = await response.json();
+				if (!data || typeof data !== "object" || !("code" in data) || typeof data.code !== "string" || !token.test(data.code)) return reply(403);
+				return reply(303, target + "/api/allauth/satellite/complete/" + data.code);
+			}
+		}
+		if (route === "complete" && here !== primary && session === void 0 && params.length === 1) {
+			const verifier = cookie(request, stateName);
+			const code = params[0];
+			if (!verifier || !token.test(verifier) || !code || !token.test(code)) return reply(403);
+			const response = await exchange(request, {
+				action: "redeem",
+				code,
+				verifier
+			}, "");
+			if (!response.ok) return reply(403);
+			const issued = cookies(response).filter((value) => value.startsWith(sessionName + "=") || value.startsWith("__Secure-allauth_project_" + project + ".dont_remember="));
+			if (issued.filter((c) => c.startsWith(sessionName + "=") && !c.startsWith(sessionName + "=;")).length !== 1 || issued.some((c) => !(/;\s*HttpOnly(?:;|$)/i.test(c) && /;\s*Secure(?:;|$)/i.test(c)))) return reply(403);
+			const result = reply(303, destination.href);
+			result.headers.append("set-cookie", stateCookie(""));
+			for (const c of issued) result.headers.append("set-cookie", c);
+			return result;
+		}
+		return reply(403);
+	};
+}
+// sdk/support-server.ts
 const encoder$1 = new TextEncoder();
 const decoder = new TextDecoder();
 const opaque = /^[A-Za-z0-9_-]{43}$/;
@@ -153,7 +257,7 @@ const object$1 = (value) => !!value && typeof value === "object" && !Array.isArr
 const b64 = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const unb64 = (value) => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/")), (letter) => letter.charCodeAt(0));
 const digest = async (value) => b64(new Uint8Array(await crypto.subtle.digest("SHA-256", encoder$1.encode(value))));
-const random = () => b64(crypto.getRandomValues(new Uint8Array(32)));
+const random = () => b64(crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(32)));
 function pairs(cookies) {
 	return cookies.split(";").map((part) => part.trim()).filter(Boolean).map((part) => {
 		const index = part.indexOf("=");
@@ -218,7 +322,7 @@ function createSupportRoutes(options) {
 		for (const [name] of pairs(request.headers.get("cookie") || "")) if (name.replace(/^__Secure-/, "").startsWith(prefix)) output.append("set-cookie", clear(name));
 	};
 	const encrypt = async (purpose, value, ttl, persistent = true) => {
-		const iv = crypto.getRandomValues(new Uint8Array(12));
+		const iv = crypto.getRandomValues(/* @__PURE__ */ new Uint8Array(12));
 		const ciphertext = new Uint8Array(await crypto.subtle.encrypt({
 			name: "AES-GCM",
 			iv,
@@ -417,9 +521,8 @@ function createSupportRoutes(options) {
 		}
 	};
 }
-//#endregion
-//#region sdk/next.ts
-const exactPaths = new Set([
+// sdk/next.ts
+const exactPaths = /* @__PURE__ */ new Set([
 	"sdk/tenant-billing",
 	"phone-number/status",
 	"phone-number/send-otp",
@@ -469,7 +572,22 @@ const exactPaths = new Set([
 ]);
 const pluginPath = /^(?:callback\/[a-zA-Z0-9_-]+|reset-password\/[a-zA-Z0-9_-]+|two-factor\/(?:enable|disable|verify-totp|verify-backup-code|generate-backup-codes|get-totp-uri)|organization\/(?:has-permission|create-role|list-roles|get-role|update-role|delete-role|list|create|update|delete|get-full-organization|set-active|get-active-member|get-active-member-role|check-slug|invite-member|accept-invitation|reject-invitation|cancel-invitation|get-invitation|list-invitations|list-user-invitations|list-members|update-member-role|remove-member|leave|create-team|update-team|remove-team|set-active-team|list-teams|list-user-teams|add-team-member|remove-team-member|list-team-members)|passkey\/(?:generate-register-options|verify-registration|generate-authenticate-options|verify-authentication|list-user-passkeys|delete-passkey|update-passkey)|sso\/(?:sign-in|callback\/[a-zA-Z0-9_-]+))$/;
 const maximumBodyBytes = 262144;
-const privateResponseKeys = new Set([
+const browserPosts = /* @__PURE__ */ new Set([
+	"phone-number/confirm-sign-up",
+	"sign-up/phone-number",
+	"session-tasks/verify-sms",
+	"profile/emails/request",
+	"profile/emails/verify",
+	"session-tasks/status",
+	"session-tasks/select-organization",
+	"session-tasks/start-mfa",
+	"session-tasks/verify-mfa",
+	"session-tasks/cancel",
+	"session/devices",
+	"session/forget-device",
+	"session/reverify"
+]);
+const privateResponseKeys = /* @__PURE__ */ new Set([
 	"token",
 	"sessiontoken",
 	"accesstoken",
@@ -499,6 +617,19 @@ function sdkContinuation(request, endpoint, upstream, app) {
 	if (upstream.status !== 302 || request.headers.get("accept") !== "application/json" || !location) return;
 	const destination = appContinuation(location, app);
 	if (!destination) return;
+	if (destination.pathname === "/sign-in" && destination.searchParams.getAll("challenge").join() === "session-task" && (request.method === "GET" && endpoint === "verify-email" || request.method === "POST" && [
+		"sign-in/email",
+		"sign-in/username",
+		"sign-in/email-otp",
+		"sign-in/phone-number",
+		"sign-up/phone-number",
+		"sign-up/email",
+		"email-otp/verify-email",
+		"passkey/verify-authentication",
+		"passkey/verify-registration",
+		"two-factor/verify-totp",
+		"two-factor/verify-backup-code"
+	].includes(endpoint))) return { sessionTaskRedirect: true };
 	if (request.method === "POST" && (endpoint === "sign-in/email" || endpoint === "sign-in/username")) {
 		if (destination.pathname === "/sign-in" && destination.searchParams.getAll("challenge").join() === "two-factor") return { twoFactorRedirect: true };
 		return;
@@ -529,7 +660,7 @@ function sdkContinuation(request, endpoint, upstream, app) {
 async function boundedRequestBody(request) {
 	const declaredLength = request.headers.get("content-length");
 	if (declaredLength !== null && (!/^\d+$/.test(declaredLength) || Number(declaredLength) > maximumBodyBytes)) return null;
-	if (!request.body) return new Uint8Array();
+	if (!request.body) return /* @__PURE__ */ new Uint8Array();
 	const reader = request.body.getReader();
 	const chunks = [];
 	let length = 0;
@@ -555,11 +686,11 @@ async function boundedRequestBody(request) {
 	}
 	return bytes;
 }
-function browserResponse(value, depth = 0) {
+function browserResponse(value, depth = 0, protect = false) {
 	if (depth > 64) return null;
-	if (Array.isArray(value)) return value.map((entry) => browserResponse(entry, depth + 1));
+	if (Array.isArray(value)) return value.map((entry) => browserResponse(entry, depth + 1, protect));
 	if (!value || typeof value !== "object") return value;
-	return Object.fromEntries(Object.entries(value).filter(([key]) => !privateResponseKeys.has(key.toLowerCase().replace(/[-_]/g, ""))).map(([key, entry]) => [key, browserResponse(entry, depth + 1)]));
+	return Object.fromEntries(Object.entries(value).filter(([key, entry]) => !privateResponseKeys.has(key.toLowerCase().replace(/[-_]/g, "")) && (!protect || key.toLowerCase() !== "code" || typeof entry === "string" && /^[A-Z][A-Z0-9_]*$/.test(entry)) && (!protect || !/^(?:totpuri|backupcodes|otp|primarycode|secret|proof|jwt)$/i.test(key.replace(/[-_]/g, "")))).map(([key, entry]) => [key, browserResponse(entry, depth + 1, protect)]));
 }
 /** Match Next's parsed-query serialization without changing repeated values or their per-key order. */
 function canonicalProxySearch(params) {
@@ -586,6 +717,7 @@ function createAllAuthProxy$1(options) {
 		if (!cookie.split("=", 1)[0]?.replace(/^__Secure-/, "").startsWith(prefix)) return [];
 		let value = cookie.replace(/;\s*Domain=[^;]*/gi, "").replace(/;\s*Path=[^;]*/gi, "; Path=/");
 		if (!/;\s*Path=/i.test(value)) value += "; Path=/";
+		if (/\.(?:session_task|reverified|phone_signup)=/.test(value.split(";", 1)[0]) && !/;\s*HttpOnly(?:;|$)/i.test(value)) value += "; HttpOnly";
 		if (app.protocol === "http:") value = value.replace(/^__Secure-/, "").replace(/;\s*Secure(?:;|$)/gi, ";");
 		else if (!/;\s*Secure(?:;|$)/i.test(value)) value += "; Secure";
 		return [value];
@@ -603,7 +735,7 @@ function createAllAuthProxy$1(options) {
 			const value = request.headers.get(name);
 			if (value) headers.set(name, value);
 		}
-		if (endpoint === "sign-up/email" || endpoint === "phone-number/send-otp" || endpoint === "registration/request") {
+		if (endpoint === "sign-up/email" || endpoint === "sign-up/phone-number" || endpoint === "phone-number/send-otp" || endpoint === "registration/request") {
 			const challenge = request.headers.get("x-allauth-challenge");
 			if (challenge && challenge.length <= 2048) headers.set("x-allauth-challenge", challenge);
 		}
@@ -623,6 +755,11 @@ function createAllAuthProxy$1(options) {
 			signal: AbortSignal.timeout(15e3)
 		});
 	};
+	const satellite = options.satellite ? createSatelliteRoutes(app, options.project, options.proxySecret, options.satellite, (request, body, cookie) => {
+		const headers = new Headers(request.headers);
+		headers.set("content-type", "application/json");
+		return send(new Request(request.url, { headers }), "sdk/satellite", "POST", new TextEncoder().encode(JSON.stringify(body)), cookie);
+	}, cookieHeaders) : null;
 	const support = options.supportAccess?.enabled ? createSupportRoutes({
 		project: options.project,
 		proxySecret: options.proxySecret,
@@ -633,20 +770,27 @@ function createAllAuthProxy$1(options) {
 		upstream: (request, endpoint, method, body, cookies) => {
 			const incoming = new Request(request.url, { headers: request.headers });
 			if (body !== void 0) incoming.headers.set("content-type", "application/json");
-			return send(incoming, endpoint, method, body === void 0 ? new Uint8Array() : new TextEncoder().encode(JSON.stringify(body)), cookies);
+			return send(incoming, endpoint, method, body === void 0 ? /* @__PURE__ */ new Uint8Array() : new TextEncoder().encode(JSON.stringify(body)), cookies);
 		}
 	}) : null;
 	return async (request, context) => {
 		const { all = [] } = await context.params;
 		const endpoint = all.join("/");
+		const protectedEndpoint = browserPosts.has(endpoint) || endpoint === "profile/emails";
 		const failure = (error, status) => Response.json({ error: { message: error } }, {
 			status,
 			headers: { "cache-control": "no-store" }
 		});
 		if (request.method === "GET" && endpoint === "popup-return") return popupCompletion();
+		if (satellite && endpoint.startsWith("satellite/")) return satellite(request, endpoint);
 		if (support && endpoint.startsWith("support/")) return support(request, endpoint);
 		if (brokerTwoFactor && endpoint === "broker-two-factor/accept") return brokerTwoFactor.accept(request);
-		if (!["GET", "POST"].includes(request.method) || !(exactPaths.has(endpoint) || pluginPath.test(endpoint) || request.method === "POST" && (endpoint === "sign-in/sso" || endpoint === "organization/join-managed" || endpoint === "organization/access-keys" && !new URL(request.url).search || endpoint === "organization/enrollment" || endpoint === "agent/tasks/decide" || endpoint === "agent/tasks/revoke" || endpoint === "jwt-templates/issue" && !new URL(request.url).search || endpoint === "registration/request" || endpoint === "registration/accept" || endpoint === "sdk/device-accounts/switch" || endpoint === "sdk/device-accounts/remove") || request.method === "GET" && endpoint === "sdk/device-accounts" || request.method === "GET" && endpoint === "agent/tasks" || request.method === "GET" && /^sso\/callback\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/.test(endpoint) || brokerTwoFactor && endpoint === "broker-two-factor/verify" && request.method === "POST")) return failure("This auth endpoint is not available through the app integration.", 404);
+		if (protectedEndpoint) {
+			if (new URL(request.url).search || request.method !== (browserPosts.has(endpoint) ? "POST" : "GET")) return failure("Unknown request.", 404);
+			if (request.headers.has("authorization") || request.headers.has("sec-fetch-site") && request.headers.get("sec-fetch-site") !== "same-origin" || request.headers.has("origin") && request.headers.get("origin") !== app.origin) return failure("A same-origin browser session is required.", 403);
+			if (request.method === "POST" && request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() !== "application/json") return failure("Use a JSON request.", 415);
+		}
+		if (!["GET", "POST"].includes(request.method) || !(protectedEndpoint || exactPaths.has(endpoint) || pluginPath.test(endpoint) || request.method === "POST" && (endpoint === "sign-in/sso" || endpoint === "organization/join-managed" || endpoint === "organization/access-keys" && !new URL(request.url).search || endpoint === "organization/enrollment" || endpoint === "agent/tasks/decide" || endpoint === "agent/tasks/revoke" || endpoint === "jwt-templates/issue" && !new URL(request.url).search || endpoint === "registration/request" || endpoint === "registration/accept" || endpoint === "sdk/device-accounts/switch" || endpoint === "sdk/device-accounts/remove") || request.method === "GET" && endpoint === "sdk/device-accounts" || request.method === "GET" && endpoint === "agent/tasks" || request.method === "GET" && /^sso\/callback\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/.test(endpoint) || brokerTwoFactor && endpoint === "broker-two-factor/verify" && request.method === "POST")) return failure("This auth endpoint is not available through the app integration.", 404);
 		const appleCallback = request.method === "POST" && endpoint === "callback/apple" && app.protocol === "https:" && request.headers.get("origin") === "https://appleid.apple.com" && request.headers.get("content-type")?.split(";", 1)[0]?.trim().toLowerCase() === "application/x-www-form-urlencoded" && (request.headers.get("cookie") || "").split(";").some((pair) => {
 			const split = pair.trim().indexOf("=");
 			const name = pair.trim().slice(0, split).replace(/^__Secure-/, "");
@@ -655,7 +799,7 @@ function createAllAuthProxy$1(options) {
 		if (request.method === "POST" && !appleCallback && (request.headers.get("origin") !== app.origin || request.headers.get("sec-fetch-site") === "cross-site")) return failure("A same-origin request is required.", 403);
 		let bytes;
 		try {
-			bytes = request.method === "GET" ? new Uint8Array() : await boundedRequestBody(request);
+			bytes = request.method === "GET" ? /* @__PURE__ */ new Uint8Array() : await boundedRequestBody(request);
 		} catch {
 			return failure("The request body could not be read.", 400);
 		}
@@ -700,15 +844,24 @@ function createAllAuthProxy$1(options) {
 					headers: resultHeaders
 				});
 				const data = JSON.parse(body);
+				if (endpoint === "session-tasks/start-mfa" && upstream.ok) {
+					if (!data || typeof data !== "object" || !("method" in data) || data.method !== "totp" || !("totpURI" in data) || typeof data.totpURI !== "string" || !data.totpURI.startsWith("otpauth://totp/") || !/^[A-Z2-7]{8,256}={0,6}$/i.test(new URL(data.totpURI).searchParams.getAll("secret").join()) || !("backupCodes" in data) || !Array.isArray(data.backupCodes) || !data.backupCodes.length || !data.backupCodes.every((value) => typeof value === "string" && value.length > 0)) return failure("Setup details were unavailable.", 502);
+					return Response.json({
+						method: data.method,
+						totpURI: data.totpURI,
+						backupCodes: data.backupCodes
+					}, { headers: resultHeaders });
+				}
 				if (brokerTwoFactor && endpoint === "broker-two-factor/verify" && upstream.ok) return Response.json(brokerTwoFactor.completion(data, resultHeaders), {
 					status: upstream.status,
 					headers: resultHeaders
 				});
-				return Response.json(browserResponse(upstream.ok && brokerTwoFactor ? await brokerTwoFactor.decorate(endpoint, data, resultHeaders) : data), {
+				return Response.json(browserResponse(upstream.ok && brokerTwoFactor ? await brokerTwoFactor.decorate(endpoint, data, resultHeaders) : data, 0, protectedEndpoint), {
 					status: upstream.status,
 					headers: resultHeaders
 				});
 			}
+			if (protectedEndpoint) return failure("Invalid authentication response.", 502);
 			return new Response(upstream.body, {
 				status: upstream.status,
 				headers: resultHeaders
@@ -718,12 +871,99 @@ function createAllAuthProxy$1(options) {
 		}
 	};
 }
-//#endregion
-//#region sdk-server/index.ts
+// sdk-server/mcp-resource.ts
+function endpoint(value) {
+	const url = new URL(value);
+	if (url.protocol !== "https:" || url.username || url.password || url.hostname.includes("*") || !/^\/[a-zA-Z0-9_./~-]*$/.test(url.pathname) || url.pathname.includes("//") || value !== url.origin && value !== url.origin + url.pathname) throw new TypeError("Use a canonical HTTPS endpoint.");
+	return url;
+}
+function valid(value) {
+	return typeof value === "string" && value.length > 0 && value.length <= 2048 && !/\s/.test(value);
+}
+/** Advertise OAuth protected resource metadata and check each user grant with AllAuth. */
+function createAllAuthMcpResource(options) {
+	const { resource, issuer, clientId, clientSecret } = options;
+	const server = endpoint(resource);
+	const auth = endpoint(issuer);
+	const supported = new Set(options.scopes);
+	const allowed = new Set(options.allowedClients);
+	if (typeof window !== "undefined" || issuer !== auth.origin && !/^\/api\/(?:projects\/[a-z0-9-]+\/)?auth$/.test(auth.pathname) || !valid(clientId) || !valid(clientSecret) || !allowed.size || ![...allowed].every(valid) || !supported.size || ![...supported].every((s) => valid(s) && /^[a-zA-Z0-9:._-]+$/.test(s))) throw new TypeError("Set the server issuer, credentials, allowed clients and supported scopes.");
+	const metadataUrl = server.origin + "/.well-known/oauth-protected-resource" + (server.pathname === "/" ? "" : server.pathname);
+	const introspect = (issuer === auth.origin ? issuer + "/api/auth" : issuer) + "/oauth2/introspect";
+	const authorization = "Basic " + btoa(encodeURIComponent(clientId) + ":" + encodeURIComponent(clientSecret));
+	const transport = options.fetch ?? globalThis.fetch;
+	return {
+		metadataUrl,
+		/** Serve publicly on GET at metadataUrl. */
+		metadata: () => Response.json({
+			resource,
+			authorization_servers: [issuer],
+			scopes_supported: [...supported],
+			bearer_methods_supported: ["header"]
+		}),
+		/** Stop on a response. Only the success branch carries the verified subject. */
+		async authorize(request, required) {
+			if (!Array.isArray(required) || !required.length || !required.every((s) => supported.has(s))) throw new TypeError("Require a nonempty set of supported tool scopes.");
+			const scopes = [...new Set(required)];
+			const reject = (status, error) => {
+				const headers = new Headers({ "cache-control": "no-store" });
+				if (status === 401 || status === 403) headers.set("www-authenticate", "Bearer resource_metadata=\"" + metadataUrl + "\", scope=\"" + scopes.join(" ") + "\"" + (error ? ", error=\"" + error + "\"" : ""));
+				return {
+					ok: false,
+					response: new Response(null, {
+						status,
+						headers
+					})
+				};
+			};
+			if (request.url !== server.href) return reject(400);
+			const header = request.headers.get("authorization");
+			if (!header) return reject(401);
+			const token = header.length <= 16400 && /^Bearer ([a-zA-Z0-9._~+/-]+=*)$/i.exec(header)?.[1];
+			if (!token || token.length > 16384 || request.headers.has("dpop")) return reject(401, "invalid_token");
+			let grant;
+			try {
+				const response = await transport(introspect, {
+					method: "POST",
+					headers: {
+						authorization,
+						"content-type": "application/x-www-form-urlencoded"
+					},
+					body: new URLSearchParams({
+						token,
+						token_type_hint: "access_token"
+					}),
+					credentials: "omit",
+					redirect: "error",
+					cache: "no-store",
+					signal: AbortSignal.timeout(5e3)
+				});
+				if (!response.ok || response.redirected) return reject(503);
+				grant = await response.json();
+			} catch {
+				return reject(503);
+			}
+			if (!grant || typeof grant !== "object" || Array.isArray(grant)) return reject(503);
+			const g = grant;
+			const now = Math.floor(Date.now() / 1e3);
+			if (g.active !== true || g.token_type !== "Bearer" || g.cnf !== void 0 || g.iss !== issuer || !valid(g.sub) || !valid(g.sid) || !valid(g.client_id) || !allowed.has(g.client_id) || g.azp !== g.client_id || !(g.aud === resource || Array.isArray(g.aud) && g.aud.every(valid) && g.aud.includes(resource)) || typeof g.exp !== "number" || !Number.isSafeInteger(g.exp) || g.exp <= now || typeof g.iat !== "number" || !Number.isSafeInteger(g.iat) || g.iat > now + 5 || g.iat >= g.exp || typeof g.scope !== "string") return reject(401, "invalid_token");
+			const granted = new Set(g.scope.split(" "));
+			if (!scopes.every((s) => granted.has(s))) return reject(403, "insufficient_scope");
+			return {
+				ok: true,
+				subject: g.sub,
+				clientId: g.client_id,
+				scopes
+			};
+		}
+	};
+}
+// sdk-server/index.ts
 /** Mount this Fetch handler on the application's auth route. No framework routing context is required. */
 function createAllAuthProxy({ basePath, ...options }) {
 	const app = origin(options.appOrigin);
 	const prefix = proxyBasePath(basePath);
+	if (options.satellite && prefix !== "/api/allauth") throw new TypeError("Satellite sessions require the default /api/allauth callback.");
 	if (options.supportAccess) {
 		if (options.supportAccess.basePath !== void 0 && options.supportAccess.basePath !== prefix) throw new TypeError("The support callback and proxy must share a base path.");
 		options.supportAccess = {
@@ -1350,5 +1590,4 @@ async function verifyWebhook(request, secret) {
 	}
 	throw invalid();
 }
-//#endregion
-export { createAllAuthProxy, createAllAuthServer, isAllAuthServerError, verifyWebhook };
+export { createAllAuthMcpResource, createAllAuthProxy, createAllAuthServer, isAllAuthServerError, verifyWebhook };

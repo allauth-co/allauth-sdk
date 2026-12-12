@@ -4633,7 +4633,7 @@ function DeviceSecurity({
 								<strong>
 									{device.kind === "mfa"
 										? "Two-factor trust"
-										: "Recognised device"}
+										: "Recognized device"}
 									{device.current ? " · This browser" : ""}
 								</strong>
 								<p>

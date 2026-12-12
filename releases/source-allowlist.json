@@ -22,6 +22,7 @@
     "header.tsx",
     "helpers.ts",
     "invitations.ts",
+    "localization.tsx",
     "next.ts",
     "oauth-popup.ts",
     "organization-profile.tsx",
@@ -31,6 +32,7 @@
     "phone.tsx",
     "proxy-transport.ts",
     "react.tsx",
+    "satellite-server.ts",
     "styles.css",
     "support-banner.tsx",
     "support-server.ts",
@@ -58,11 +60,13 @@
       "dist/index.js",
       "package.json",
       "src/sdk-server/index.ts",
+      "src/sdk-server/mcp-resource.ts",
       "src/sdk/broker-two-factor-server.ts",
       "src/sdk/helpers.ts",
       "src/sdk/next.ts",
       "src/sdk/oauth-popup.ts",
       "src/sdk/proxy-transport.ts",
+      "src/sdk/satellite-server.ts",
       "src/sdk/support-server.ts"
     ]
   }

@@ -1,5 +1,5 @@
 import { WebAuthnAbortService, WebAuthnError, startAuthentication, startRegistration } from "@simplewebauthn/browser";
-//#region sdk/client-passkeys.ts
+// sdk/client-passkeys.ts
 function passkeyResult(result, response, includeResponse) {
 	return includeResponse ? {
 		...result,
@@ -146,8 +146,7 @@ function createPasskeyActions(request) {
 		}
 	};
 }
-//#endregion
-//#region sdk/client-query.ts
+// sdk/client-query.ts
 function createClientQuery(load, onChange, onMount) {
 	const listeners = /* @__PURE__ */ new Set();
 	let active;
@@ -236,8 +235,7 @@ function createClientQuery(load, onChange, onMount) {
 		readServer
 	};
 }
-//#endregion
-//#region sdk/helpers.ts
+// sdk/helpers.ts
 /** A browser proxy path must never target another origin or escape its route. */
 function proxyBasePath(value = "/api/allauth") {
 	if (!/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*\/?$/.test(value)) throw new Error("AllAuth basePath must be a same-origin API path.");
@@ -268,9 +266,9 @@ function authError(error) {
 	};
 	return message(error) ?? "The request could not be completed. Please try again.";
 }
-//#endregion
-//#region sdk/client-core.ts
-const sessionActions = new Set([
+// sdk/client-core.ts
+const sessionActions = /* @__PURE__ */ new Set([
+	"profile/emails/verify",
 	"sign-out",
 	"update-user",
 	"sign-up/email",
@@ -293,7 +291,7 @@ const sessionActions = new Set([
 	"organization/leave",
 	"organization/accept-invitation"
 ]);
-const organizationListActions = new Set([
+const organizationListActions = /* @__PURE__ */ new Set([
 	"organization/join-managed",
 	"organization/enrollment",
 	"organization/create",
@@ -303,7 +301,11 @@ const organizationListActions = new Set([
 	"organization/remove-member",
 	"organization/accept-invitation"
 ]);
-const identityActions = new Set([
+const identityActions = /* @__PURE__ */ new Set([
+	"session-tasks/verify-sms",
+	"sign-up/phone-number",
+	"session-tasks/select-organization",
+	"session-tasks/verify-mfa",
 	"sdk/device-accounts/switch",
 	"sign-in/phone-number",
 	"sign-in/email",
@@ -316,13 +318,26 @@ const identityActions = new Set([
 	"delete-user",
 	"delete-anonymous-user"
 ]);
-const passkeyListActions = new Set([
+const passkeyListActions = /* @__PURE__ */ new Set([
 	"passkey/verify-registration",
 	"passkey/delete-passkey",
 	"passkey/update-passkey"
 ]);
 function record(value) {
 	return value && typeof value === "object" && !Array.isArray(value) ? value : null;
+}
+function validTaskResult(endpoint, data) {
+	if (!data || data.redirect || data.twoFactorRedirect) return false;
+	if (data.sessionTaskRedirect === true) {
+		if (data.session || data.user || data.cancelled) return false;
+		if (endpoint === "session-tasks/status" && data.task === "verify-sms") return typeof data.suffix === "string" && /^\d{4}$/.test(data.suffix);
+		if ((endpoint === "session-tasks/status" || endpoint === "session-tasks/verify-sms") && data.task === "select-organization") return Array.isArray(data.organizations) && data.organizations.every((item) => typeof item?.id === "string" && typeof item?.name === "string") && typeof data.hasMore === "boolean";
+		return (endpoint === "session-tasks/status" || endpoint === "session-tasks/verify-sms" || endpoint === "session-tasks/select-organization") && data.task === "enroll-mfa" && typeof data.passwordRequired === "boolean";
+	}
+	if (data.cancelled) return endpoint === "session-tasks/cancel" && data.cancelled === true && !data.session && !data.user;
+	if (endpoint === "session-tasks/start-mfa") return !data.session && !data.user && data.method === "totp" && typeof data.totpURI === "string" && data.totpURI.startsWith("otpauth://totp/") && Array.isArray(data.backupCodes) && data.backupCodes.length > 0 && data.backupCodes.every((value) => typeof value === "string" && value.length > 0);
+	const session = record(data.session), user = record(data.user);
+	return (endpoint === "session-tasks/verify-mfa" || endpoint === "session-tasks/verify-sms" || endpoint === "session-tasks/select-organization") && typeof session?.id === "string" && !!session.id && typeof user?.id === "string" && !!user.id && user.id === session.userId;
 }
 function requestFailure(aborted) {
 	return {
@@ -360,7 +375,7 @@ function listenForSessionUpdates(path, refresh, invalidate) {
 	};
 }
 /** Create a cookie-only client whose requests stay within the app's signed proxy. */
-function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read) => read(), reactVersion) {
+function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read) => read(), reactVersion, onSessionTaskRedirect) {
 	const path = proxyBasePath(basePath);
 	async function request(endpoint, options = {}) {
 		if (options.signal?.aborted) return requestFailure(true);
@@ -411,7 +426,7 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 				}
 			};
 		}
-		if (value === void 0 && response.status !== 204) return {
+		if (value === void 0 && response.status !== 204 || endpoint.startsWith("session-tasks/") && !validTaskResult(endpoint, fields)) return {
 			data: null,
 			error: {
 				code: "INVALID_RESPONSE",
@@ -420,7 +435,13 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 				message: "AllAuth returned an unreadable response."
 			}
 		};
-		if (fields?.twoFactorRedirect === true) {
+		if (fields?.sessionTaskRedirect === true) {
+			if (!endpoint.startsWith("session-tasks/")) {
+				invalidateIdentity(true);
+				broadcastSessionChange();
+				onSessionTaskRedirect?.(fields.task === "verify-sms" || fields.task === "select-organization" || fields.task === "enroll-mfa" ? fields.task : void 0);
+			}
+		} else if (fields?.twoFactorRedirect === true) {
 			const methods = fields.twoFactorMethods;
 			onTwoFactorRedirect(Array.isArray(methods) ? methods.filter((method) => typeof method === "string") : void 0);
 		} else if (fields?.redirect === true) navigate(fields.url, origin);
@@ -605,7 +626,8 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 		} catch {}
 	}
 	function invalidateAfterSuccess(endpoint, method, data) {
-		if (data?.twoFactorRedirect === true) return;
+		if (data?.twoFactorRedirect === true || data?.sessionTaskRedirect === true) return;
+		if (endpoint.startsWith("session-tasks/") && (!record(data?.session)?.id || !record(data?.user)?.id)) return;
 		if (endpoint === "organization/access-keys" || endpoint === "organization/enrollment" && !data?.member) return;
 		if (identityActions.has(endpoint)) {
 			invalidateIdentity(true);
@@ -623,6 +645,28 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 	const ceremonies = createPasskeyActions(request);
 	return {
 		getSession,
+		/** Resume pending sign-in. Only a final session and user complete the flow. */
+		sessionTasks: {
+			status: postOptional("session-tasks/status"),
+			/** Prove possession of the already enrolled phone. More steps can follow. */
+			verifySms: post("session-tasks/verify-sms"),
+			selectOrganization: post("session-tasks/select-organization"),
+			startMfa: postOptional("session-tasks/start-mfa"),
+			verifyMfa: post("session-tasks/verify-mfa"),
+			cancel: postOptional("session-tasks/cancel")
+		},
+		/** Manage verified secondary addresses. Successful verification can change the primary address. */
+		profileEmails: {
+			list: get("profile/emails"),
+			request: post("profile/emails/request"),
+			verify: post("profile/emails/verify")
+		},
+		/** Use the current browser session to manage remembered devices or verify credentials again. */
+		sessionSecurity: {
+			devices: postOptional("session/devices"),
+			forgetDevice: post("session/forget-device"),
+			reverify: post("session/reverify")
+		},
 		/** Issue a short-lived token for a configured application audience. Keep the result in memory. */
 		issueTemplateToken: post("jwt-templates/issue"),
 		/** Present the exact requested capabilities for an explicit owner decision. */
@@ -660,6 +704,8 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 		phone: {
 			status: postOptional("phone-number/status"),
 			sendCode: post("phone-number/send-otp"),
+			/** Confirm the phone before requesting the sign-up email code. */
+			confirmSignUp: post("phone-number/confirm-sign-up"),
 			verify: post("phone-number/verify"),
 			remove: postOptional("phone-number/remove")
 		},
@@ -687,7 +733,11 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 			social: post("sign-in/social"),
 			passkey: ceremonies.signInPasskey
 		},
-		signUp: { email: post("sign-up/email") },
+		signUp: {
+			/** Complete registration with the verified phone intent and the separate email code. */
+			phone: post("sign-up/phone-number"),
+			email: post("sign-up/email")
+		},
 		signOut: postOptional("sign-out"),
 		requestPasswordReset: post("request-password-reset"),
 		resetPassword: post("reset-password"),
@@ -712,7 +762,31 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 			requestEmailChange: post("email-otp/request-email-change"),
 			changeEmail: post("email-otp/change-email")
 		},
-		organization,
+		organization: {
+			...organization,
+			/** Bind reads to one tab's organisation without changing the session's active organisation. */
+			forTab(organizationId) {
+				if (typeof organizationId !== "string" || !organizationId.trim() || organizationId.trim() !== organizationId) throw new TypeError("Provide an explicit organization ID.");
+				const query = { organizationId };
+				return Object.freeze({
+					organizationId,
+					getMemberRole: () => organization.getActiveMemberRole({ query }),
+					hasPermission: (permissions) => organization.hasPermission({
+						organizationId,
+						permissions
+					}),
+					profile: () => organization.enrollment.profile(organizationId),
+					listMembers: ({ limit, offset } = {}) => organization.listMembers({ query: {
+						organizationId,
+						limit,
+						offset
+					} }),
+					listTeams: () => organization.listTeams({ query }),
+					listRoles: () => organization.listRoles({ query }),
+					listInvitations: () => organization.listInvitations({ query })
+				});
+			}
+		},
 		twoFactor: {
 			enable: post("two-factor/enable"),
 			disable: post("two-factor/disable"),
@@ -729,8 +803,7 @@ function createBrowserClient(basePath, onTwoFactorRedirect, useStore = (_, read)
 		}
 	};
 }
-//#endregion
-//#region sdk/oauth-popup.ts
+// sdk/oauth-popup.ts
 async function waitForReturn(popup, completion) {
 	const deadline = Date.now() + 6e5;
 	while (Date.now() < deadline) {
@@ -785,8 +858,7 @@ async function signInWithPopup(client, input, basePath) {
 		popup.close();
 	}
 }
-//#endregion
-//#region sdk/tenant-billing.ts
+// sdk/tenant-billing.ts
 /** Signed-in browser client. Billing subjects are derived from the current session and organization membership. */
 function createTenantBillingClient(basePath = "/api/allauth") {
 	if (!/^\/[\w-]+(?:\/[\w-]+)*\/?$/.test(basePath)) throw new Error("Use a local AllAuth proxy path.");
@@ -826,13 +898,12 @@ function createTenantBillingClient(basePath = "/api/allauth") {
 		trackSignup: (input) => send("lead", input)
 	};
 }
-//#endregion
-//#region sdk-js/index.ts
+// sdk-js/index.ts
 /** Use in the browser after hydration. No network traffic starts until the first request or subscription. */
 function createAllAuthClient(options = {}) {
 	if (typeof window === "undefined") throw new Error("Create an AllAuth browser client only after the page has loaded.");
 	const { basePath = "/api/allauth", onTwoFactorRedirect = () => {} } = options;
-	const { useSession, useListOrganizations, useActiveOrganization, useActiveMember, useActiveMemberRole, useListPasskeys, ...client } = createBrowserClient(basePath, onTwoFactorRedirect);
+	const { useSession, useListOrganizations, useActiveOrganization, useActiveMember, useActiveMemberRole, useListPasskeys, ...client } = createBrowserClient(basePath, onTwoFactorRedirect, void 0, void 0, options.onSessionTaskRedirect);
 	return {
 		...client,
 		billing: createTenantBillingClient(basePath),
@@ -840,5 +911,4 @@ function createAllAuthClient(options = {}) {
 		signInWithPopup: (input) => signInWithPopup(client, input, basePath)
 	};
 }
-//#endregion
 export { appCallback, appPath, createAllAuthClient };

@@ -1,6 +1,6 @@
 <!-- cspell:words organisation organisations -->
 
-# AllAuth React SDK 2.2.0
+# AllAuth React SDK 2.3.0
 
 The first-party React client uses the application's same-origin AllAuth proxy.
 Install the versioned archive and use compatible React and React DOM versions
@@ -241,7 +241,7 @@ Use `client.profileEmails.request({ action: "add", email })` for a new address o
 
 Mount `<TrustedDevices />` inside `AllAuthProvider` on your account security page to opt in. This panel is separate from account switching and session revocation.
 
-Use `client.sessionSecurity.devices({ offset: 0 })` to read up to 50 recognised browsers and remembered MFA devices. Follow `hasMore` with offsets in steps of 50. Before forgetting a device, check `reverification.fresh`. A stale session requires a new sign-in for method `"sign-in"`. Otherwise use `client.sessionSecurity.reverify({ password })` and include a new six-digit `code` for `"password-totp"`. Never save credentials or proof cookies in application storage.
+Use `client.sessionSecurity.devices({ offset: 0 })` to read up to 50 recognized browsers and remembered MFA devices. Follow `hasMore` with offsets in steps of 50. Before forgetting a device, check `reverification.fresh`. A stale session requires a new sign-in for method `"sign-in"`. Otherwise use `client.sessionSecurity.reverify({ password })` and include a new six-digit `code` for `"password-totp"`. Never save credentials or proof cookies in application storage.
 
 After explicit confirmation call `client.sessionSecurity.forgetDevice({ id, kind })` or `forgetDevice({ all: true })` and refresh the list. If the server responds with `REVERIFICATION_REQUIRED`, fetch current requirements and ask the user to confirm again. Forgetting removes device recognition or MFA trust. Active sessions remain signed in.
 
@@ -286,3 +286,34 @@ export function Login() {
 Custom `title` and `subtitle` props still take precedence. `messages` uses the exported `AllAuthMessageKey` type. Keep each named placeholder exactly once, including `{name}` in `signInTo`, `{suffix}` in `phonePrompt` and `{email}` in `emailPrompt`. Blank or malformed overrides fall back to the selected language. Unsupported languages start from English. Render translations as plain text. Use `errors` for messages keyed by stable public error codes. Unmapped server messages retain their original language.
 
 The catalogue covers sign-in, registration, password recovery, sign-in tasks, SMS verification and bot check controls. It leaves account management, organization management, email content and third-party prompts to their own settings. For standalone phone controls use `AllAuthLocalizationProvider` with the same `localization` prop. For custom forms, `useAllAuthLocalization()` returns `t`, `attributes` and `errorText`. Spread `attributes` on the form and use `t("email")` or `t("signInTo", { name: "Example" })` for labels.
+
+## Share a session across trusted apps
+
+To opt in, register both HTTPS origins in the same project and configure both
+server proxies with the same project secret and the following option. Leave
+the proxy mounted at `/api/allauth`.
+
+```ts
+const satellite = {
+  primaryOrigin: "https://app.example.com",
+  satelliteOrigins: ["https://reports.example.org"],
+  returnPath: "/home",
+};
+```
+
+On a signed-out satellite, offer a form that posts to
+`/api/allauth/satellite/start` from that same origin. The user must already
+have a current verified session on the primary host. The browser returns
+with a one-time code bound to an HTTP-only cookie. Exclude the transfer
+routes from caching, request logging and login redirects. All participating
+apps trust each other and use the same session. Check access on the server
+for each protected action. Revocation takes effect at the next server check.
+
+## Keep organisation context per tab
+
+Use `client.organization.forTab(organizationId)` with the ID from the current
+page. The returned object supports `profile()`, `getMemberRole()`,
+`hasPermission(permissions)`, `listMembers({ limit: 25 })`, `listTeams()`,
+`listRoles()` and `listInvitations()`. Each call supplies the ID without
+changing the session's active organisation. Check the actual resource and
+permissions on your server before processing writes.

@@ -2,7 +2,7 @@
 
 Use AllAuth from browser JavaScript with a same-origin signed proxy. The package supplies ES modules and TypeScript declarations. It has no React dependency.
 
-Install the verified archive with `pnpm add ./allauth-js-1.1.0.tgz`. Mount the server SDK's `createAllAuthProxy` at `/api/allauth/*` or use the matching Next.js adapter. Keep the project proxy secret on your server.
+Install the verified archive with `pnpm add ./allauth-js-1.2.0.tgz`. Mount the server SDK's `createAllAuthProxy` at `/api/allauth/*` or use the matching Next.js adapter. Keep the project proxy secret on your server.
 
 ## Render a signed-in state
 
@@ -79,7 +79,7 @@ Use `client.profileEmails.request({ action: "add", email })` for a new address o
 
 ## Remembered devices and reverification
 
-Use `client.sessionSecurity.devices({ offset: 0 })` to read up to 50 recognised browsers and remembered MFA devices. Follow `hasMore` with offsets in steps of 50. Before forgetting a device, check `reverification.fresh`. A stale session requires a new sign-in for method `"sign-in"`. Otherwise use `client.sessionSecurity.reverify({ password })` and include a new six-digit `code` for `"password-totp"`. Never save credentials or proof cookies in application storage.
+Use `client.sessionSecurity.devices({ offset: 0 })` to read up to 50 recognized browsers and remembered MFA devices. Follow `hasMore` with offsets in steps of 50. Before forgetting a device, check `reverification.fresh`. A stale session requires a new sign-in for method `"sign-in"`. Otherwise use `client.sessionSecurity.reverify({ password })` and include a new six-digit `code` for `"password-totp"`. Never save credentials or proof cookies in application storage.
 
 After explicit confirmation call `client.sessionSecurity.forgetDevice({ id, kind })` or `forgetDevice({ all: true })` and refresh the list. If the server responds with `REVERIFICATION_REQUIRED`, fetch current requirements and ask the user to confirm again. Forgetting removes device recognition or MFA trust. Active sessions remain signed in.
 
@@ -92,3 +92,12 @@ Use `client.phone.status()` to check availability. When `phoneSignUp` is enabled
 3. Call `client.signUp.phone({ id, email, name, otp })` with the email code and a fresh registration challenge when required. Complete any pending sign-in tasks before proceeding.
 
 When `smsSecondFactor` is on, hide standalone SMS sign-in. If `client.sessionTasks.status()` returns `verify-sms`, display only `suffix` and ask the user to enter their enrolled number. Call `client.phone.sendCode({ phone, purpose: "second-factor" })`, then `client.sessionTasks.verifySms({ id, code })` with its returned ID and the SMS code. Continue organisation selection or authenticator setup if requested. Keep phone numbers, verification codes and bot proofs out of logs.
+
+## Keep organisation context per tab
+
+Use `client.organization.forTab(organizationId)` with the ID from the current
+page. The returned object supports `profile()`, `getMemberRole()`,
+`hasPermission(permissions)`, `listMembers({ limit: 25 })`, `listTeams()`,
+`listRoles()` and `listInvitations()`. Each call supplies the ID without
+changing the session's active organisation. Check the actual resource and
+permissions on your server before processing writes.
