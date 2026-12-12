@@ -2,6 +2,36 @@
 
 These notes reconstruct verified public archive contents. Git import dates are not historical SDK publication dates. Unknown dates are retained as unknown.
 
+## AllAuth React SDK 2.3.0 (@allauth/react)
+
+React and Next.js add pending sign-in steps, verified email management, device controls and optional Spanish authentication forms.
+
+- Handle required password changes, authenticator setup, organisation selection and optional SMS verification before opening protected pages. Phone registration requires separate proof of the number and email address.
+- Use the profile and trusted-device controls with a matching service. Use organization.forTab to keep the selected organisation local to one page. English remains the default and sign-in forms support Spanish or custom labels.
+- Upgrade the Next.js proxy alongside the browser package. Session sharing across registered HTTPS origins is opt-in and requires the same project secret on trusted servers. Earlier packages remain available.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/v2.3.0/packages/react/README.md) · [Release record](https://allauth.co/releases/sdk-2-3-0)
+
+## AllAuth JavaScript SDK 1.2.0 (@allauth/js)
+
+Framework-independent clients can complete pending sign-in steps, verify contact addresses and manage trusted devices.
+
+- Use sessionTasks to check what is outstanding before rendering authenticated content. Support phone registration and the separate SMS challenge only when enabled by the project.
+- Use organization.forTab for explicit membership reads without changing the shared session. Check permissions for each resource on your server.
+- Install this archive, rebuild and upgrade the same-origin proxy to the corresponding server or Next.js release. Existing browser methods remain available.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/js-v1.2.0/packages/js/README.md) · [Release record](https://allauth.co/releases/sdk-js-1-2-0)
+
+## AllAuth Server SDK 1.2.0 (@allauth/server)
+
+The server TypeScript SDK adds user grant checks for MCP servers and optional session sharing between trusted applications.
+
+- Use createAllAuthMcpResource with a pre-registered OAuth client and a linked HTTPS resource. Serve discovery and verify user access on every protected call. The helper does not host the MCP transport.
+- Use the satellite option on the primary and receiving proxies for one project. A browser-bound, short-lived transfer code carries a signed-in user to a second origin. Revocation invalidates the shared session.
+- Rebuild after installing this archive. The proxy also supports new sign-in tasks, phone registration, profile email and device management routes. Keep credentials on the server.
+
+[Integration guide](https://github.com/allauth-co/allauth-sdk/blob/server-v1.2.0/packages/server/README.md) · [Release record](https://allauth.co/releases/sdk-server-1-2-0)
+
 ## AllAuth React SDK 2.2.0 (@allauth/react)
 
 React and Next.js applications can present registration controls, switch signed-in accounts and review project access from a matching signed proxy.

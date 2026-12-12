@@ -1,6 +1,4 @@
-import * as _$_simplewebauthn_browser0 from "@simplewebauthn/browser";
-
-//#region sdk/client-query.d.ts
+import "@simplewebauthn/browser";
 /** A safe, public error returned by the app's AllAuth proxy. */
 type AllAuthClientError = {
   code?: string;
@@ -31,8 +29,6 @@ type QueryState<T, Q> = {
     query?: Q;
   }) => Promise<void>;
 };
-//#endregion
-//#region sdk/client-passkeys.d.ts
 type AllAuthPasskey = {
   id: string;
   name?: string | null;
@@ -46,8 +42,6 @@ type AllAuthPasskey = {
   createdAt?: string | null;
   aaguid?: string | null;
 };
-//#endregion
-//#region sdk/client-core.d.ts
 /** JSON attributes chosen by an application for display to its users. */
 type AllAuthPublicMetadata = null | boolean | number | string | AllAuthPublicMetadata[] | {
   [key: string]: AllAuthPublicMetadata;
@@ -60,7 +54,8 @@ type AllAuthUser = {
   emailVerified: boolean;
   username?: string | null;
   displayUsername?: string | null;
-  isAnonymous?: boolean | null; /** Application-owned public attributes. Private metadata is never exposed. */
+  isAnonymous?: boolean | null;
+  /** Application-owned public attributes. Private metadata is never exposed. */
   publicMetadata?: AllAuthPublicMetadata;
   image?: string | null;
   twoFactorEnabled?: boolean | null;
@@ -135,6 +130,69 @@ type SessionQuery = {
 };
 /** Latest session data, loading flags and any error reported by the signed proxy. */
 type AllAuthSessionState = QueryState<AllAuthSession, SessionQuery>;
+/** A pending sign-in still needs one or more steps before a session can be issued. */
+type AllAuthSessionTaskName = "verify-sms" | "select-organization" | "enroll-mfa";
+/** Read-only status returned by the project while its HTTP-only task cookie is active. */
+type AllAuthSessionTask = {
+  sessionTaskRedirect: true;
+  task: "verify-sms";
+  suffix: string;
+} | {
+  sessionTaskRedirect: true;
+  task: "select-organization";
+  organizations: {
+    id: string;
+    name: string;
+  }[];
+  hasMore: boolean;
+} | {
+  sessionTaskRedirect: true;
+  task: "enroll-mfa";
+  passwordRequired: boolean;
+};
+/** A single display of the authenticator secret and recovery codes. Keep in memory only. */
+type AllAuthTaskEnrollment = {
+  method: "totp";
+  totpURI: string;
+  backupCodes: string[];
+};
+/** Verified contacts are separate from the current primary sign-in address. */
+type AllAuthProfileEmails = {
+  primary: string;
+  addresses: {
+    id: string;
+    email: string;
+    verifiedAt: string;
+  }[];
+  canPromote: boolean;
+};
+/** Start a session-bound profile change. A promotion needs both mailbox codes. */
+type AllAuthProfileEmailRequest = {
+  action: "add";
+  email: string;
+} | {
+  action: "promote" | "remove";
+  id: string;
+};
+/** A remembered browser, distinct from the active session. */
+type AllAuthTrustedDevice = {
+  id: string;
+  kind: "recognized" | "mfa";
+  current: boolean;
+  createdAt: string;
+  lastSeenAt: string | null;
+  expiresAt: string;
+};
+/** Page of device registrations and the account's supported reverification method. */
+type AllAuthDeviceSecurity = {
+  devices: AllAuthTrustedDevice[];
+  hasMore: boolean;
+  reverification: {
+    fresh: boolean;
+    seconds: number;
+    method: "password" | "password-totp" | "sign-in";
+  };
+};
 /** Read permissions that a task owner may approve once each. */
 type AllAuthTaskScope = "allauth.profile.read" | "allauth.organizations.read" | "allauth.sessions.summary";
 /** An agent request for review. Treat names and reasons as untrusted text. */
@@ -157,14 +215,10 @@ interface AllAuthDeviceAccount {
   email: string;
   name: string;
 }
-//#endregion
-//#region sdk/helpers.d.ts
 /** Redirects stay within the embedding app, including after an OAuth callback. */
-declare function appPath(value?: string): string;
+export declare function appPath(value?: string): string;
 /** Produces the absolute same-origin callback required by the auth service. */
-declare function appCallback(value: string, origin: string): string;
-//#endregion
-//#region sdk/tenant-billing.d.ts
+export declare function appCallback(value: string, origin: string): string;
 type TenantBillingState = {
   enabled: false;
 } | {
@@ -192,15 +246,15 @@ type TenantBillingState = {
 type TenantBillingScope = {
   organizationId?: string;
 };
-//#endregion
-//#region sdk-js/index.d.ts
 /** Configure a single same-origin application proxy. Credentials belong on the server. */
-interface AllAuthBrowserOptions {
+export interface AllAuthBrowserOptions {
   basePath?: string;
   onTwoFactorRedirect?: (methods?: string[]) => void;
+  /** Pending sign-in requires a follow-up through sessionTasks.status(). */
+  onSessionTaskRedirect?: (task?: AllAuthSessionTaskName) => void;
 }
 /** Use in the browser after hydration. No network traffic starts until the first request or subscription. */
-declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
+export declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   billing: {
     state: (scope?: TenantBillingScope) => Promise<TenantBillingState>;
     refresh: (scope?: TenantBillingScope) => Promise<TenantBillingState>;
@@ -219,7 +273,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) => Promise<{
       queued: boolean;
     }>;
-  }; /** Invoke from a click handler to let the browser open the provider window. */
+  };
+  /** Invoke from a click handler to let the browser open the provider window. */
   signInWithPopup: (input: {
     provider: string;
     callbackURL: string;
@@ -236,6 +291,151 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     headers?: HeadersInit | undefined;
     signal?: AbortSignal | undefined;
   }) => Promise<ClientResult<AllAuthSession>>;
+  sessionTasks: {
+    status: (input?: ({
+      offset?: number;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthSessionTask>>;
+    verifySms: (input: {
+      id: string;
+      code: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthSession | AllAuthSessionTask>>;
+    selectOrganization: (input: {
+      organizationId: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthSession | AllAuthSessionTask>>;
+    startMfa: (input?: ({
+      password?: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthTaskEnrollment>>;
+    verifyMfa: (input: {
+      code: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthSession>>;
+    cancel: (input?: (Record<never, never> & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      cancelled: true;
+    }>>;
+  };
+  profileEmails: {
+    list: (options?: (ClientQueryOptions<Readonly<Record<string, string | number | boolean | undefined>>> & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, fetchOptions?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthProfileEmails>>;
+    request: (input: AllAuthProfileEmailRequest & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      requestId: string;
+    }>>;
+    verify: (input: {
+      requestId: string;
+      code: string;
+      primaryCode?: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthProfileEmails>>;
+  };
+  sessionSecurity: {
+    devices: (input?: ({
+      offset?: number;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }) | undefined, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<AllAuthDeviceSecurity>>;
+    forgetDevice: (input: (Pick<AllAuthTrustedDevice, "id" | "kind"> | {
+      all: true;
+    }) & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      forgotten: number;
+    }>>;
+    reverify: (input: {
+      password: string;
+      code?: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      verified: true;
+      expiresAt: string;
+    }>>;
+  };
   issueTemplateToken: (input: {
     template: string;
   } & {
@@ -372,13 +572,15 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       signal?: AbortSignal | undefined;
     }) => Promise<ClientResult<{
       sms: boolean;
+      phoneSignUp?: true;
+      smsSecondFactor?: true;
       suffix: string | null;
       challenge: boolean;
       siteKey: string | null;
     }>>;
     sendCode: (input: {
       phone: string;
-      purpose: "sign-in" | "enroll";
+      purpose: "sign-in" | "enroll" | "sign-up" | "second-factor";
     } & {
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -389,6 +591,20 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       signal?: AbortSignal | undefined;
     }) => Promise<ClientResult<{
       id: string;
+    }>>;
+    confirmSignUp: (input: {
+      id: string;
+      code: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      verified: true;
     }>>;
     verify: (input: {
       id: string;
@@ -432,6 +648,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       url?: string;
       redirect?: boolean;
     } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
+    } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
@@ -452,6 +671,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
     } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
@@ -474,6 +696,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       url?: string;
       redirect?: boolean;
     } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
+    } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
@@ -489,6 +714,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
     } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
@@ -510,6 +738,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
     } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
@@ -580,12 +811,15 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       url?: string;
       redirect?: boolean;
     } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
+    } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
     }>>;
     passkey: (options?: ({
-      extensions?: _$_simplewebauthn_browser0.PublicKeyCredentialCreationOptionsJSON["extensions"];
+      extensions?: import("@simplewebauthn/browser").PublicKeyCredentialCreationOptionsJSON["extensions"];
       returnWebAuthnResponse?: boolean;
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -601,13 +835,16 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       error: AllAuthClientError;
     } & {
       webauthn?: {
-        response: _$_simplewebauthn_browser0.AuthenticationResponseJSON;
-        clientExtensionResults: _$_simplewebauthn_browser0.AuthenticationExtensionsClientOutputs;
+        response: import("@simplewebauthn/browser").AuthenticationResponseJSON;
+        clientExtensionResults: import("@simplewebauthn/browser").AuthenticationExtensionsClientOutputs;
       } | undefined;
     }) | ({
       data: ({
         url?: string;
         redirect?: boolean;
+      } & {
+        sessionTaskRedirect?: boolean;
+        task?: AllAuthSessionTaskName;
       } & {
         user?: AllAuthUser;
         twoFactorRedirect?: boolean;
@@ -616,8 +853,8 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       error: null;
     } & {
       webauthn?: {
-        response: _$_simplewebauthn_browser0.AuthenticationResponseJSON;
-        clientExtensionResults: _$_simplewebauthn_browser0.AuthenticationExtensionsClientOutputs;
+        response: import("@simplewebauthn/browser").AuthenticationResponseJSON;
+        clientExtensionResults: import("@simplewebauthn/browser").AuthenticationExtensionsClientOutputs;
       } | undefined;
     }) | {
       data: null;
@@ -625,6 +862,30 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }>;
   };
   signUp: {
+    phone: (input: {
+      id: string;
+      email: string;
+      name: string;
+      otp: string;
+    } & {
+      fetchOptions?: {
+        headers?: HeadersInit | undefined;
+        signal?: AbortSignal | undefined;
+      };
+    }, options?: {
+      headers?: HeadersInit | undefined;
+      signal?: AbortSignal | undefined;
+    }) => Promise<ClientResult<{
+      url?: string;
+      redirect?: boolean;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
+    } & {
+      user?: AllAuthUser;
+      twoFactorRedirect?: boolean;
+      twoFactorMethods?: string[];
+    } & Partial<AllAuthSession>>>;
     email: (input: {
       name: string;
       email: string;
@@ -644,6 +905,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       signal?: AbortSignal | undefined;
     }) => Promise<ClientResult<{
       user: AllAuthUser;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
     }>>;
   };
   signOut: (input?: (Record<never, never> & {
@@ -806,6 +1070,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     url?: string;
     redirect?: boolean;
   } & {
+    sessionTaskRedirect?: boolean;
+    task?: AllAuthSessionTaskName;
+  } & {
     user?: AllAuthUser;
     twoFactorRedirect?: boolean;
     twoFactorMethods?: string[];
@@ -877,6 +1144,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     url?: string;
     redirect?: boolean;
   } & {
+    sessionTaskRedirect?: boolean;
+    task?: AllAuthSessionTaskName;
+  } & {
     user: AllAuthUser | null;
     status: boolean;
   }>>;
@@ -924,6 +1194,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
     } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
@@ -987,6 +1260,33 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }>>;
   };
   organization: {
+    forTab(organizationId: string): Readonly<{
+      organizationId: string;
+      getMemberRole: () => Promise<ClientResult<{
+        role: string;
+      }>>;
+      hasPermission: (permissions: AllAuthPermissions) => Promise<ClientResult<{
+        success: boolean;
+        error?: string | null;
+      }>>;
+      profile: () => Promise<ClientResult<{
+        publicMetadata: Record<string, unknown>;
+        roleSet: string | null;
+        applicationRole: string | null;
+      }>>;
+      listMembers: ({ limit, offset }?: {
+        limit?: number;
+        offset?: number;
+      }) => Promise<ClientResult<{
+        members: (AllAuthOrganizationMember & {
+          user: Pick<AllAuthUser, "id" | "name" | "email" | "image">;
+        })[];
+        total: number;
+      }>>;
+      listTeams: () => Promise<ClientResult<AllAuthTeam[]>>;
+      listRoles: () => Promise<ClientResult<AllAuthOrganizationRole[]>>;
+      listInvitations: () => Promise<ClientResult<AllAuthInvitation[]>>;
+    }>;
     enrollment: {
       discover: () => Promise<ClientResult<{
         offers: ({
@@ -1639,6 +1939,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       url?: string;
       redirect?: boolean;
     } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
+    } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
       twoFactorMethods?: string[];
@@ -1659,6 +1962,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
     }) => Promise<ClientResult<{
       url?: string;
       redirect?: boolean;
+    } & {
+      sessionTaskRedirect?: boolean;
+      task?: AllAuthSessionTaskName;
     } & {
       user?: AllAuthUser;
       twoFactorRedirect?: boolean;
@@ -1695,7 +2001,7 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   };
   passkey: {
     addPasskey: (options?: ({
-      extensions?: _$_simplewebauthn_browser0.PublicKeyCredentialCreationOptionsJSON["extensions"];
+      extensions?: import("@simplewebauthn/browser").PublicKeyCredentialCreationOptionsJSON["extensions"];
       returnWebAuthnResponse?: boolean;
       fetchOptions?: {
         headers?: HeadersInit | undefined;
@@ -1714,6 +2020,9 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
       data: (AllAuthPasskey & Partial<{
         url?: string;
         redirect?: boolean;
+      } & {
+        sessionTaskRedirect?: boolean;
+        task?: AllAuthSessionTaskName;
       } & {
         user?: AllAuthUser;
         twoFactorRedirect?: boolean;
@@ -1763,6 +2072,5 @@ declare function createAllAuthClient(options?: AllAuthBrowserOptions): {
   };
 };
 /** The framework-independent client returned by createAllAuthClient. */
-type AllAuthClient = ReturnType<typeof createAllAuthClient>;
-//#endregion
-export { type AllAuthAgentTask, AllAuthBrowserOptions, AllAuthClient, type AllAuthClientError, type AllAuthDeviceAccount, type AllAuthInvitation, type AllAuthOrganization, type AllAuthOrganizationMember, type AllAuthOrganizationRole, type AllAuthPasskey, type AllAuthPermissions, type AllAuthSession, type AllAuthSessionState, type AllAuthTaskScope, type AllAuthTeam, type AllAuthTeamMember, type AllAuthUser, type ClientResult, type TenantBillingScope, type TenantBillingState, appCallback, appPath, createAllAuthClient };
+export type AllAuthClient = ReturnType<typeof createAllAuthClient>;
+export type { AllAuthAgentTask, AllAuthClientError, AllAuthDeviceAccount, AllAuthDeviceSecurity, AllAuthInvitation, AllAuthOrganization, AllAuthOrganizationMember, AllAuthOrganizationRole, AllAuthPasskey, AllAuthPermissions, AllAuthProfileEmailRequest, AllAuthProfileEmails, AllAuthSession, AllAuthSessionState, AllAuthSessionTask, AllAuthSessionTaskName, AllAuthTaskEnrollment, AllAuthTaskScope, AllAuthTeam, AllAuthTeamMember, AllAuthTrustedDevice, AllAuthUser, ClientResult, TenantBillingScope, TenantBillingState };
