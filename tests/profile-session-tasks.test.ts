@@ -86,6 +86,9 @@ const json = {
 	origin,
 };
 const routes = [
+	"session-tasks/verify-sms",
+	"phone-number/confirm-sign-up",
+	"sign-up/phone-number",
 	"profile/emails/request",
 	"profile/emails/verify",
 	"session-tasks/status",
@@ -121,6 +124,53 @@ for (const [name, create] of [
 			}),
 			{ params: Promise.resolve({ all: endpoint.split("/") }) },
 		);
+	test(
+		name +
+			" keeps phone sign-up cookies private and sends the challenge only where required",
+		async (t) => {
+			t.mock.method(
+				globalThis,
+				"fetch",
+				async (url: URL, init: RequestInit) => {
+					const endpoint = new URL(url).pathname.split("/auth/")[1];
+					const challenge = new Headers(init.headers).get(
+						"x-allauth-challenge",
+					);
+					assert.equal(
+						challenge,
+						endpoint === "sign-up/phone-number" ||
+							endpoint === "phone-number/send-otp"
+							? "fixture"
+							: null,
+					);
+					return Response.json(
+						{ verified: true },
+						{
+							headers: {
+								"set-cookie":
+									prefix + "phone_signup=proof; Domain=allauth.co; Path=/auth",
+							},
+						},
+					);
+				},
+			);
+			for (const endpoint of [
+				"phone-number/send-otp",
+				"phone-number/confirm-sign-up",
+				"sign-up/phone-number",
+				"session-tasks/verify-sms",
+			]) {
+				const result = await send(endpoint, "POST", {
+					...json,
+					"x-allauth-challenge": "fixture",
+				});
+				assert.equal(result.status, 200);
+				assert.deepEqual(result.headers.getSetCookie(), [
+					prefix + "phone_signup=proof; Path=/; HttpOnly; Secure",
+				]);
+			}
+		},
+	);
 	test(
 		name +
 			" accepts only the named browser operations and does not forward unsupported requests",
@@ -551,3 +601,167 @@ test("older projects keep secondary addresses hidden and server-side markup cont
 	assert.equal(render(ProfileEmails), "");
 	assert.equal(render(TrustedDevices), "");
 });
+
+test("SMS second factor disables SMS-only sign-in and preserves phone registration", () => {
+	const settings = {
+		emailPassword: true,
+		google: false,
+		organizations: true,
+		twoFactor: true,
+		sms: true,
+	};
+	const config = publicSDKConfiguration({
+		...settings,
+		smsSecondFactor: true,
+		phoneSignUp: true,
+	}).capabilities;
+	assert.equal(config.sms, undefined);
+	assert.equal(config.smsSecondFactor, true);
+	assert.equal(config.phoneSignUp, true);
+	assert.equal(publicSDKConfiguration(settings).capabilities.sms, true);
+	assert.equal(
+		publicSDKConfiguration(settings).capabilities.phoneSignUp,
+		undefined,
+	);
+	assert.throws(() =>
+		publicSDKConfiguration({ ...settings, phoneSignUp: "true" }),
+	);
+	assert.throws(() =>
+		publicSDKConfiguration({ ...settings, smsSecondFactor: 1 }),
+	);
+});
+
+for (const family of ["React", "JavaScript"] as const) {
+	test(
+		family +
+			" uses separate SMS and email proofs and continues a second factor before organisation selection",
+		async (t) => {
+			const prior = Object.getOwnPropertyDescriptor(globalThis, "window");
+			Object.defineProperty(globalThis, "window", {
+				configurable: true,
+				value: { location: { origin } },
+			});
+			t.after(() => {
+				if (prior) Object.defineProperty(globalThis, "window", prior);
+				else Reflect.deleteProperty(globalThis, "window");
+			});
+			const entries: string[] = [];
+			const onPending = (task?: string) => entries.push(task ?? "unknown");
+			const client =
+				family === "React"
+					? reactClient(
+							"/api/allauth",
+							() => assert.fail("unexpected TOTP"),
+							onPending,
+						)
+					: jsClient({ onSessionTaskRedirect: onPending });
+			const sms = {
+				sessionTaskRedirect: true,
+				task: "verify-sms",
+				suffix: "1234",
+			};
+			const phone = "+61400001234";
+			const proof = { id: "intent", code: "123456" };
+			const message = {
+				email: "fixture@example.test",
+				type: "sign-in",
+			} as const;
+			const signup = {
+				id: proof.id,
+				email: message.email,
+				name: "Fixture",
+				otp: "654321",
+			};
+			const requests: [string, unknown, string | null][] = [];
+			const replies = [
+				{ phoneSignUp: true, smsSecondFactor: true },
+				{ id: proof.id },
+				{ verified: true },
+				{ success: true },
+				sms,
+				sms,
+				{ id: "second" },
+				pending,
+				mfa,
+				completed,
+				{ ...sms, suffix: phone },
+			];
+			t.mock.method(
+				globalThis,
+				"fetch",
+				async (url: string, init: RequestInit) => {
+					requests.push([
+						new URL(url).pathname.slice("/api/allauth/".length),
+						JSON.parse(String(init.body)),
+						new Headers(init.headers).get("x-allauth-challenge"),
+					]);
+					return Response.json(replies.shift());
+				},
+			);
+			assert.equal((await client.phone.status()).data?.phoneSignUp, true);
+			const challenge = (token: string) => ({
+				headers: { "x-allauth-challenge": token },
+			});
+			assert.equal(
+				(
+					await client.phone.sendCode(
+						{ phone, purpose: "sign-up" },
+						challenge("sms"),
+					)
+				).data?.id,
+				proof.id,
+			);
+			assert.equal(
+				(await client.phone.confirmSignUp(proof)).data?.verified,
+				true,
+			);
+			assert.equal(
+				(await client.emailOtp.sendVerificationOtp(message)).data?.success,
+				true,
+			);
+			assert.equal(
+				(await client.signUp.phone(signup, challenge("registration"))).data
+					?.sessionTaskRedirect,
+				true,
+			);
+			assert.deepEqual((await client.sessionTasks.status()).data, sms);
+			assert.equal(
+				(
+					await client.phone.sendCode(
+						{ phone, purpose: "second-factor" },
+						challenge("second"),
+					)
+				).data?.id,
+				"second",
+			);
+			const factor = { ...proof, id: "second" };
+			for (const expected of [pending, mfa, completed])
+				assert.deepEqual(
+					(await client.sessionTasks.verifySms(factor)).data,
+					expected,
+				);
+			assert.equal(
+				(await client.sessionTasks.status()).error?.code,
+				"INVALID_RESPONSE",
+			);
+			assert.deepEqual(entries, ["verify-sms"]);
+			assert.deepEqual(requests, [
+				["phone-number/status", {}, null],
+				["phone-number/send-otp", { phone, purpose: "sign-up" }, "sms"],
+				["phone-number/confirm-sign-up", proof, null],
+				["email-otp/send-verification-otp", message, null],
+				["sign-up/phone-number", signup, "registration"],
+				["session-tasks/status", {}, null],
+				[
+					"phone-number/send-otp",
+					{ phone, purpose: "second-factor" },
+					"second",
+				],
+				["session-tasks/verify-sms", factor, null],
+				["session-tasks/verify-sms", factor, null],
+				["session-tasks/verify-sms", factor, null],
+				["session-tasks/status", {}, null],
+			]);
+		},
+	);
+}
