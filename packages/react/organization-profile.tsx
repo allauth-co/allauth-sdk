@@ -1,5 +1,7 @@
 "use client";
 
+import { TenantBillingPanel } from "./tenant-billing-panel";
+
 import { useEffect, useId, useRef, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { Building2, Users, UsersRound, Shield } from "lucide-react";
@@ -329,6 +331,7 @@ export function OrganizationProfile({ organizationId, view = "general", embedded
 		{loading ? <p role="status">Loading organisation…</p> : !model ? <button type="button" className="allauth-secondary" onClick={() => setVersion((value) => value + 1)}>Try again</button> : <>
 			<header className="allauth-profile-heading"><div><h2>{view === "members" ? <>Members <span className="allauth-muted">({model.members.length})</span></> : roleLabel(view)}</h2><p className="allauth-muted">{view === "general" ? "Manage your organisation’s profile and membership." : view === "members" ? "Manage who can access this organisation." : view === "teams" ? "Manage teams and their members." : "Manage custom organisation permissions."}</p></div><span className="allauth-role-badge" aria-label={`Your role: ${roleLabel(model.role)}`}>{roleLabel(model.role)}</span></header>
 			{view === "general" ? <>
+				{capabilities?.tenantBilling && <TenantBillingPanel key={selectedId} basePath={basePath} organizationId={selectedId}/>}
 				<section className="allauth-profile-section"><div className="allauth-profile-row">{imageUrl(model.organization.logo) ? <img className="allauth-organization-logo" src={imageUrl(model.organization.logo)} alt={`${model.organization.name} logo`} referrerPolicy="no-referrer"/> : <span className="allauth-organization-avatar" aria-hidden="true">{model.organization.name.slice(0, 1).toUpperCase()}</span>}<div><h3>{model.organization.name}</h3><p className="allauth-muted">{model.organization.slug}</p></div></div>
 					{permissions?.updateOrganization ? <form className="allauth-stack" aria-label="Organisation profile" onSubmit={update}>
 						<label className="allauth-field" htmlFor={`${id}-name`}>Organisation name<input id={`${id}-name`} value={name} required maxLength={200} disabled={busy} onChange={(event) => setName(event.target.value)}/></label>

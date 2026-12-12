@@ -4,8 +4,12 @@ import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { catalog, root, sha256 } from "./catalog.mjs";
+import { catalog, releaseTarget, root, sha256 } from "./catalog.mjs";
 import { verifyRelease } from "./verify-release.mjs";
+/** Preserve the historical repository-wide latest link for React consumers. */
+export function isLatestReact(entry, data = catalog) {
+  return releaseTarget(entry) === "react" && entry.version === data.latestVersion;
+}
 export function verifyAssets(release, expected, complete = true) {
   const names = release.assets.map((asset) => asset.name);
   assert.equal(new Set(names).size, names.length, "Duplicate release assets require manual review.");
@@ -69,7 +73,7 @@ function publish(tag) {
     assert.equal(release.draft, true);
     verifyMetadata(release, metadata);
     verifyAssets(release, expected);
-    writeFileSync(body, JSON.stringify({ ...metadata, draft: false, make_latest: entry.version === catalog.latestVersion ? "true" : "false" }));
+    writeFileSync(body, JSON.stringify({ ...metadata, draft: false, make_latest: isLatestReact(entry) ? "true" : "false" }));
     release = api(`repos/${repository}/releases/${release.id}`, "--method", "PATCH", "--input", body);
     assert.equal(release.draft, false);
     assert.equal(release.immutable, true, "Repository release immutability must remain enabled.");

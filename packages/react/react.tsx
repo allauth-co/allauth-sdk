@@ -1,5 +1,9 @@
 "use client";
 
+import { PhoneSettings, PhoneSignIn, useRegistrationChallenge } from "./phone";
+export { PhoneSettings, PhoneSignIn, useRegistrationChallenge };
+import { TenantBillingPanel } from "./tenant-billing-panel";
+
 import {
 	createContext,
 	useCallback,
@@ -12,6 +16,8 @@ import {
 } from "react";
 import type { CSSProperties, FormEvent, ReactNode } from "react";
 import { ArrowRight, Check, ChevronLeft, Eye, EyeOff, KeyRound, LockKeyhole, UserRound } from "lucide-react";
+import { signInWithPopup } from "./oauth-popup";
+export { signInWithPopup } from "./oauth-popup";
 import { googleIcon } from "./google-icon";
 import { AllAuthWordmark } from "./allauth-wordmark";
 import { brandForeground, brandLinkColor, publicSDKConfiguration } from "./branding";
@@ -36,7 +42,12 @@ export { OrganizationProfile, OrganizationProfileModal } from "./organization-pr
 export { AccountSettings } from "./account-settings";
 export type { AccountSettingsProps } from "./account-settings";
 export type { HeaderOrganization, OrganizationHeaderProps } from "./header";
-import type { AllAuthClient } from "./client";
+import type { AllAuthClient, AllAuthClientError, AllAuthPermissions } from "./client";
+export type {
+	AllAuthClient, AllAuthClientError, AllAuthOrganization, AllAuthOrganizationMember,
+	AllAuthPermissions, AllAuthPublicMetadata, AllAuthSession, AllAuthSessionState, AllAuthUser,
+} from "./client";
+export type { TenantBillingScope, TenantBillingState } from "./tenant-billing";
 import {
 	appCallback,
 	appPath,
@@ -47,6 +58,16 @@ import {
 import type { SafeSession } from "./helpers";
 
 export type AllAuthCapabilities = {
+	/** Whether the project engine can start enterprise sign-in. */
+	enterpriseSSO?: boolean;
+	tenantBilling?: boolean;
+	phoneSettings?: boolean;
+	sms?: boolean;
+	botChallenge?: boolean;
+	/** User-facing name of the configured OpenID Connect provider. */
+	oidcLabel?: string;
+	/** Offer an optional sign-in window when enabled by the environment administrator. */
+	oauthPopup?: boolean;
 	emailPassword: boolean;
 	google: boolean;
 	/** True only when this environment has a native Apple provider configured. */
@@ -100,7 +121,7 @@ type AllAuthContextValue = {
 	reloadConfig: () => void;
 	challenge: boolean;
 	challengeMethods?: string[];
-	setChallenge: (value: boolean) => void;
+	setChallenge: (value: boolean, methods?: string[]) => void;
 };
 const AllAuthContext = createContext<AllAuthContextValue | null>(null);
 
@@ -196,7 +217,10 @@ export function AllAuthProvider({
 		reloadConfig: () => setConfigVersion((version) => version + 1),
 		challenge,
 		challengeMethods,
-		setChallenge,
+		setChallenge: (value: boolean, methods?: string[]) => {
+			setChallengeMethods(methods);
+			setChallenge(value);
+		},
 	};
 	return (
 		<AllAuthContext.Provider value={value}>{supportAccess && <SupportBanner basePath={path} />}{children}</AllAuthContext.Provider>
@@ -209,6 +233,74 @@ export function useAllAuth() {
 	if (!context)
 		throw new Error("AllAuth components must be inside AllAuthProvider.");
 	return context;
+}
+
+/** Read the current session. Unknown and failed reads remain distinct from sign-out. */
+export function useSession() {
+	const state = useAllAuth().client.useSession();
+	return {
+		...state,
+		isSignedIn: state.isPending || state.error ? undefined : state.data !== null,
+	};
+}
+
+/** Observe the current public user using the provider's shared session request. */
+export function useUser() {
+	const { data, ...state } = useSession();
+	return { ...state, user: state.isSignedIn ? data?.user ?? null : null };
+}
+
+/** Observe the active organization and its bounded summary collections. */
+export function useOrganization() {
+	return useAllAuth().client.useActiveOrganization();
+}
+
+/** Observe the current user's organization list. */
+export function useOrganizationList() {
+	return useAllAuth().client.useListOrganizations();
+}
+
+/** Observe the signed-in user's membership in the active organization. */
+export function useMembership() {
+	return useAllAuth().client.useActiveMember();
+}
+
+/** Check a permission for presentation. Enforce the same permission on the server. */
+export function usePermission(permissions: AllAuthPermissions, organizationId?: string) {
+	const { client } = useAllAuth();
+	const session = useSession();
+	const revision = client.useOrganizationRevision();
+	const scope = organizationId ?? session.data?.session.activeOrganizationId;
+	const serialized = JSON.stringify(permissions);
+	const [version, setVersion] = useState(0);
+	const refetch = useCallback(() => setVersion((value) => value + 1), []);
+	// Replacing the request identity immediately hides the prior decision, even
+	// before an outstanding request can be aborted by the effect cleanup.
+	const request = useMemo(() => {
+		if (!session.isSignedIn || session.isRefetching || !scope) return null;
+		return { organizationId: scope, permissions: JSON.parse(serialized) as AllAuthPermissions };
+	}, [client, session.data, session.isSignedIn, session.isRefetching, scope, serialized, revision, version]);
+	const [decision, setDecision] = useState<{
+		request: NonNullable<typeof request>;
+		allowed: boolean;
+		error: AllAuthClientError | null;
+	}>();
+	useEffect(() => {
+		if (!request) return;
+		const controller = new AbortController();
+		void client.organization.hasPermission(request, { signal: controller.signal }).then((result) => {
+			if (!controller.signal.aborted)
+				setDecision({ request, allowed: result.data?.success === true, error: result.error });
+		});
+		return () => controller.abort();
+	}, [client, request]);
+	const current = decision?.request === request ? decision : undefined;
+	return {
+		allowed: current?.allowed === true,
+		error: session.error ?? current?.error ?? null,
+		isPending: session.isPending || session.isRefetching || (!!request && !current),
+		refetch,
+	};
 }
 
 /** Request recovery using the application's own email callback route. */
@@ -537,14 +629,160 @@ function TwoFactorChallenge({ afterSignInUrl, logo }: { afterSignInUrl: string; 
 	);
 }
 
+/** Additional application authentication methods. All are off until explicitly requested. */
+export type AllAuthSignInMethods = {
+	/** Accept usernames alongside email addresses for password sign-in and registration. */
+	username?: boolean;
+	/** Offer a six-digit code sent by the configured project email service. */
+	emailOtp?: boolean;
+	/** Offer an email link returning to the registered home or account page. */
+	magicLink?: boolean;
+	/** Offer enterprise OIDC on the primary application's standard proxy. */
+	enterpriseSSO?: boolean;
+};
+
+const alternativeLabels = {
+	emailOtp: "Continue with email code",
+	magicLink: "Continue with email link",
+	enterpriseSSO: "Continue with enterprise SSO",
+};
+type Alternative = keyof typeof alternativeLabels;
+
+function useSignInAlternatives(options: AllAuthSignInMethods, disabled: boolean) {
+	const { capabilities, basePath } = useAllAuth();
+	const [selected, choose] = useState<Alternative | null>(null);
+	const methods: Alternative[] = [];
+	if (options.emailOtp) methods.push("emailOtp");
+	if (basePath === "/api/allauth") {
+		if (options.magicLink) methods.push("magicLink");
+		if (options.enterpriseSSO && capabilities?.enterpriseSSO) methods.push("enterpriseSSO");
+	}
+	return {
+		active: selected && methods.includes(selected) ? selected : null,
+		clear: () => choose(null),
+		buttons: methods.map((method) => (
+			<button key={method} type="button" className="allauth-secondary" disabled={disabled} onClick={() => choose(method)}>
+				{alternativeLabels[method]}
+			</button>
+		)),
+	};
+}
+
+function AlternativeSignIn({
+	method, targetPath, signUp = false, cancel,
+}: { method: Alternative; targetPath: string; signUp?: boolean; cancel: () => void }) {
+	const { client } = useAllAuth();
+	const id = useId();
+	const [email, setEmail] = useState("");
+	const [otp, setOtp] = useState("");
+	const [sent, setSent] = useState(false);
+	const [busy, setBusy] = useState(false);
+	const [error, setError] = useState("");
+	const [cooldown, setCooldown] = useState(false);
+	const pending = useRef<AbortController | null>(null);
+	const link = method === "magicLink";
+	const sso = method === "enterpriseSSO";
+	useEffect(() => () => pending.current?.abort(), [client, targetPath]);
+	useEffect(() => {
+		if (!cooldown) return;
+		const timer = setTimeout(() => setCooldown(false), 60_000);
+		return () => clearTimeout(timer);
+	}, [cooldown]);
+
+	async function submit(resend = false) {
+		if (busy || (resend && cooldown)) return;
+		const controller = new AbortController();
+		pending.current = controller;
+		const fetchOptions = { signal: controller.signal };
+		const address = email.trim();
+		const origin = window.location.origin;
+		setBusy(true);
+		setError("");
+		try {
+			if (sso) {
+				const result = await client.signIn.sso({
+					email: address,
+					callbackURL: appCallback(targetPath, origin),
+					...(signUp && { requestSignUp: true }),
+					fetchOptions,
+				});
+				if (result.error?.code === "PROVIDER_NOT_FOUND")
+					throw new Error("There is no enterprise sign-in provider for this email address.");
+				if (result.error) throw result.error;
+				if (!result.data?.redirect || !result.data.url)
+					throw new Error("Enterprise sign-in could not be started.");
+				return;
+			}
+			if (!sent || resend) {
+				if (link) {
+					// Project email links have an exact callback list. Never forward
+					// arbitrary query strings, fragments or invitation parameters.
+					const result = await client.signIn.magicLink({
+						email: address,
+						callbackURL: appCallback(targetPath === "/" ? "/" : "/account", origin),
+						errorCallbackURL: appCallback("/sign-in", origin),
+						fetchOptions,
+					});
+					if (result.error) throw result.error;
+					if (!result.data?.status) throw new Error("The sign-in link could not be requested.");
+				} else {
+					const result = await client.emailOtp.sendVerificationOtp({ email: address, type: "sign-in", fetchOptions });
+					if (result.error) throw result.error;
+					if (!result.data?.success) throw new Error("The email code could not be requested.");
+				}
+				if (!controller.signal.aborted) {
+					setSent(true);
+					setOtp("");
+					setCooldown(true);
+				}
+				return;
+			}
+			const result = await client.signIn.emailOtp({ email: address, otp: otp.trim(), fetchOptions });
+			if (result.error) throw result.error;
+			if (controller.signal.aborted || result.data?.twoFactorRedirect || result.data?.redirect) return;
+			if (!result.data?.user?.id) throw new Error("Sign-in could not be confirmed.");
+			window.location.assign(targetPath);
+		} catch (cause) {
+			if (!controller.signal.aborted) setError(authError(cause));
+		} finally {
+			if (pending.current === controller) {
+				pending.current = null;
+				setBusy(false);
+			}
+		}
+	}
+
+	return <>
+		<Notice message={error} error />
+		{sent && <Notice message={link ? "Check your inbox for a sign-in link." : "Check your inbox for a six-digit code."} />}
+		{(!sent || !link) && <form className="allauth-auth-form" onSubmit={(event) => {
+			event.preventDefault();
+			if (event.currentTarget.reportValidity()) void submit();
+		}}>
+			{sent ? <Field label="Email code" id={id}>
+				<input key="code" id={id} autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required value={otp} disabled={busy} onChange={(event) => setOtp(event.target.value)} />
+			</Field> : <Field label={sso ? "Work email address" : "Email address"} id={id}>
+				<input key="email" id={id} type="email" autoComplete="email" maxLength={320} required value={email} disabled={busy} onChange={(event) => setEmail(event.target.value)} />
+			</Field>}
+			<button className="allauth-primary" type="submit" disabled={busy}>
+				{busy ? "Please wait…" : sent ? "Verify code" : sso ? "Continue" : link ? "Send sign-in link" : "Send code"}
+			</button>
+		</form>}
+		{sent && <button type="button" className="allauth-secondary" disabled={busy || cooldown} onClick={() => void submit(true)}>
+			{link ? "Resend link" : "Resend code"}
+		</button>}
+		<button type="button" className="allauth-back-button" disabled={busy} onClick={cancel}>Use another method</button>
+	</>;
+}
+
 /** Sign-in appearance and optional passkey sign-in. */
-export type SignInProps = AuthAppearance & {
+export type SignInProps = AuthAppearance & AllAuthSignInMethods & {
 	/** Offer passkey sign-in for an application that has enabled it. */
 	passkeySignIn?: boolean;
 };
 
 /** Inline email-first password sign-in, configured social providers, and native MFA challenges. */
-export function SignIn({ className = "", style, afterSignInUrl: target, signUpUrl, forgotPasswordUrl, title, subtitle, logo, passkeySignIn = false }: SignInProps) {
+export function SignIn({ className = "", style, afterSignInUrl: target, signUpUrl, forgotPasswordUrl, title, subtitle, logo, passkeySignIn = false, username = false, ...methods }: SignInProps) {
 	const context = useAllAuth();
 	const { client, capabilities, challenge, branding, publicBranding } = context;
 	const { targetPath, intent } = useAuthReturnTo(target, context.afterSignInUrl, context.basePath);
@@ -556,10 +794,14 @@ export function SignIn({ className = "", style, afterSignInUrl: target, signUpUr
 	const [connecting, setConnecting] = useState(false);
 	const [error, setError] = useState("");
 	const passkeyAttempt = useRef<AbortController | null>(null);
+	const alternatives = useSignInAlternatives(methods, busy);
 	const name = branding?.name?.trim();
 	useEffect(() => () => passkeyAttempt.current?.abort(), [client, targetPath]);
 	function finishSignIn(data: unknown) {
-		if (data && typeof data === "object" && "twoFactorRedirect" in data && data.twoFactorRedirect) return;
+		if (data && typeof data === "object" && (
+			("twoFactorRedirect" in data && data.twoFactorRedirect) ||
+			("redirect" in data && data.redirect === true && "url" in data && data.url)
+		)) return;
 		window.location.assign(targetPath);
 	}
 	async function signIn(event: FormEvent<HTMLFormElement>) {
@@ -573,7 +815,10 @@ export function SignIn({ className = "", style, afterSignInUrl: target, signUpUr
 		}
 		setBusy(true);
 		try {
-			const response = await client.signIn.email({ email: email.trim(), password, callbackURL: appCallback(targetPath, window.location.origin) });
+			const callbackURL = appCallback(targetPath, window.location.origin);
+			const response = username && !email.includes("@")
+				? await client.signIn.username({ username: email.trim(), password, callbackURL })
+				: await client.signIn.email({ email: email.trim(), password, callbackURL });
 			if (response.error) throw response.error;
 			setPassword("");
 			finishSignIn(response.data);
@@ -604,11 +849,19 @@ export function SignIn({ className = "", style, afterSignInUrl: target, signUpUr
 			}
 		}
 	}
-	async function social(provider: "google" | "apple" | "microsoft") {
+	const [popup, setPopup] = useState(false);
+	async function social(provider: "google" | "apple" | "microsoft" | "allauth_oidc") {
 		setBusy(true);
 		setConnecting(true);
 		setError("");
 		try {
+			if (popup && capabilities?.oauthPopup) {
+				await signInWithPopup(client, {
+					provider: provider === "google" ? capabilities.googleProvider || "allauth" : provider,
+					callbackURL: appCallback(targetPath, window.location.origin),
+				}, context.basePath);
+				return;
+			}
 			const response = await client.signIn.social({ provider: provider === "google" ? capabilities?.googleProvider || "allauth" : provider, callbackURL: appCallback(targetPath, window.location.origin) });
 			if (response.error) throw response.error;
 		} catch (error) {
@@ -622,25 +875,34 @@ export function SignIn({ className = "", style, afterSignInUrl: target, signUpUr
 			{challenge ? <TwoFactorChallenge afterSignInUrl={targetPath} logo={logo} /> : <>
 				<AuthHeader title={title} subtitle={subtitle} logo={logo} defaultTitle={name ? `Sign in to ${name}` : "Sign in"} defaultSubtitle={passwordStep ? "Enter your password to continue." : "Welcome back! Please sign in to continue."} />
 				<div className="allauth-auth-body">
-					<Notice message={error} error />
-					{!capabilities ? <ConfigState /> : <>
+					{!alternatives.active && <Notice message={error} error />}
+					{!capabilities ? <ConfigState /> : alternatives.active ? (
+						<AlternativeSignIn key={alternatives.active} method={alternatives.active} targetPath={targetPath} cancel={() => { setError(""); alternatives.clear(); }} />
+					) : <>
+						{!passwordStep && alternatives.buttons}
+						{capabilities.oauthPopup && (capabilities.oidcLabel || capabilities.apple || capabilities.google || capabilities.microsoft) && !passwordStep && <label><input type="checkbox" checked={popup} disabled={busy} onChange={(event) => setPopup(event.target.checked)} /> Open provider sign-in in a new window</label>}
+						{capabilities.oidcLabel && !passwordStep && <button type="button" className="allauth-secondary allauth-social-button" disabled={busy} onClick={() => void social("allauth_oidc")}>Continue with {capabilities.oidcLabel}</button>}
 						{capabilities.apple && !passwordStep && <AppleButton busy={busy} onClick={() => void social("apple")} />}
 						{capabilities.google && !passwordStep && <GoogleButton busy={busy} connecting={connecting} onClick={() => void social("google")} />}
 						{capabilities.microsoft && !passwordStep && <MicrosoftButton busy={busy} onClick={() => void social("microsoft")} />}
+						{capabilities.sms && !passwordStep && <PhoneSignIn basePath={context.basePath} complete={result => {
+							if (result.twoFactorRedirect) context.setChallenge(true, result.twoFactorMethods);
+							else finishSignIn(result);
+						}}/>}
 						{passkeySignIn && !passwordStep && <button type="button" className="allauth-secondary" disabled={busy} onClick={() => void signInWithPasskey()}><KeyRound size={16} aria-hidden="true" />Sign in with a passkey</button>}
-						{(capabilities.google || capabilities.apple || capabilities.microsoft || passkeySignIn) && capabilities.emailPassword && !passwordStep && <div className="allauth-divider"><span>or</span></div>}
+						{(capabilities.oidcLabel || capabilities.google || capabilities.apple || capabilities.microsoft || passkeySignIn) && capabilities.emailPassword && !passwordStep && <div className="allauth-divider"><span>or</span></div>}
 						{capabilities.emailPassword && <form className="allauth-auth-form" onSubmit={signIn}>
 							{passwordStep ? <>
-								<div className="allauth-email-summary"><span>{email}</span><button type="button" className="allauth-back-button" disabled={busy} onClick={() => { setPasswordStep(false); setPassword(""); setError(""); }}><ChevronLeft size={16} aria-hidden="true" />Change email</button></div>
+								<div className="allauth-email-summary"><span>{email}</span><button type="button" className="allauth-back-button" disabled={busy} onClick={() => { setPasswordStep(false); setPassword(""); setError(""); }}><ChevronLeft size={16} aria-hidden="true" />{username ? "Change identifier" : "Change email"}</button></div>
 								<input type="hidden" name="username" autoComplete="username" value={email} />
 								<PasswordField id={`${id}-password`} value={password} onChange={setPassword} autoComplete="current-password" disabled={busy} autoFocus />
 								{forgotPasswordUrl && <a className="allauth-forgot-password" href={withAuthReturnTo(forgotPasswordUrl, intent)}>Forgot your password?</a>}
-							</> : <Field label="Email address" id={`${id}-email`}>
-								<input id={`${id}-email`} name="username" type="email" placeholder="Enter your email address" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
+							</> : <Field label={username ? "Email address or username" : "Email address"} id={`${id}-email`}>
+								<input id={`${id}-email`} name="username" type={username ? "text" : "email"} placeholder={username ? "Enter your email or username" : "Enter your email address"} autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} />
 							</Field>}
 							<button type="submit" className="allauth-primary" disabled={busy}>{busy ? "Signing in…" : "Continue"}<ArrowRight size={16} aria-hidden="true" /></button>
 						</form>}
-						{!capabilities.emailPassword && !capabilities.google && !capabilities.apple && !capabilities.microsoft && !passkeySignIn && <Notice message="No sign-in methods are enabled for this app." />}
+						{!alternatives.buttons.length && !capabilities.emailPassword && !capabilities.google && !capabilities.apple && !capabilities.microsoft && !capabilities.oidcLabel && !capabilities.sms && !passkeySignIn && <Notice message="No sign-in methods are enabled for this app." />}
 					</>}
 				</div>
 				<AuthFooter>{signUpUrl && capabilities?.signUpEnabled !== false && <p>Don’t have an account? <a href={withAuthReturnTo(signUpUrl, intent)}>Sign up</a></p>}</AuthFooter>
@@ -650,33 +912,42 @@ export function SignIn({ className = "", style, afterSignInUrl: target, signUpUr
 }
 
 /** Signup appearance and optional navigation while email verification is pending. */
-export type SignUpProps = AuthAppearance & {
+export type SignUpProps = AuthAppearance & AllAuthSignInMethods & {
 	/** Local check-email page used after successful email signup without a session. */
 	checkEmailUrl?: string;
 };
 
 /** Create an account and keep pending email verification separate from the final callback. */
-export function SignUp({ className = "", style, afterSignUpUrl: target, checkEmailUrl, signInUrl: signInPath, title, subtitle, logo }: SignUpProps) {
+export function SignUp({ className = "", style, afterSignUpUrl: target, checkEmailUrl, signInUrl: signInPath, title, subtitle, logo, username = false, ...methods }: SignUpProps) {
 	const context = useAllAuth();
 	const { client, capabilities, branding, publicBranding } = context;
+	const bot = useRegistrationChallenge(context.basePath, capabilities?.botChallenge === true);
 	const passwordPolicy = capabilities?.passwordPolicy ?? defaultPasswordPolicy;
 	const { targetPath, intent } = useAuthReturnTo(target, context.afterSignUpUrl, context.basePath);
 	const checkEmailPath = checkEmailUrl === undefined ? undefined : withAuthReturnTo(checkEmailUrl, intent);
 	const id = useId();
 	const [firstName, setFirstName] = useState("");
 	const [lastName, setLastName] = useState("");
+	const [handle, setHandle] = useState("");
 	const [email, setEmail] = useState("");
 	const [password, setPassword] = useState("");
 	const [busy, setBusy] = useState(false);
 	const [connecting, setConnecting] = useState(false);
 	const [error, setError] = useState("");
 	const [message, setMessage] = useState("");
+	const alternatives = useSignInAlternatives(methods, busy);
 	const name = branding?.name?.trim();
 	async function submit(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		if (!event.currentTarget.reportValidity()) return;
 		setError("");
+		if (bot.blocked) return;
 		if (!firstName.trim()) { setError("Enter your first name."); return; }
+		const desired = username ? handle.trim() : "";
+		if (desired && !/^[a-zA-Z0-9_.]{3,30}$/.test(desired)) {
+			setError("Use 3–30 letters, numbers, underscores or dots for your username.");
+			return;
+		}
 		const fullName = [firstName.trim(), lastName.trim()].filter(Boolean).join(" ");
 		if (fullName.length > 200) { setError("Your full name must be 200 characters or fewer."); return; }
 		const invalidPassword = passwordPolicyError(password, passwordPolicy);
@@ -684,7 +955,7 @@ export function SignUp({ className = "", style, afterSignUpUrl: target, checkEma
 		setBusy(true);
 		setMessage("");
 		try {
-			const response = await client.signUp.email({ name: fullName, email: email.trim(), password, callbackURL: appCallback(targetPath, window.location.origin) });
+			const response = await client.signUp.email({ ...(bot.fetchOptions && { fetchOptions: bot.fetchOptions }), ...(desired && { username: desired }), name: fullName, email: email.trim(), password, callbackURL: appCallback(targetPath, window.location.origin) });
 			if (response.error) throw response.error;
 			setPassword("");
 			const session = await client.getSession();
@@ -696,16 +967,25 @@ export function SignUp({ className = "", style, afterSignUpUrl: target, checkEma
 				if (checkEmailPath) window.location.assign(checkEmailPath);
 			}
 		} catch (error) {
+			bot.reset();
 			setError(authError(error));
 		} finally {
 			setBusy(false);
 		}
 	}
-	async function social(provider: "google" | "apple" | "microsoft") {
+	const [popup, setPopup] = useState(false);
+	async function social(provider: "google" | "apple" | "microsoft" | "allauth_oidc") {
 		setBusy(true);
 		setConnecting(true);
 		setError("");
 		try {
+			if (popup && capabilities?.oauthPopup) {
+				await signInWithPopup(client, {
+					provider: provider === "google" ? capabilities.googleProvider || "allauth" : provider,
+					callbackURL: appCallback(targetPath, window.location.origin),
+				}, context.basePath);
+				return;
+			}
 			const response = await client.signIn.social({ provider: provider === "google" ? capabilities?.googleProvider || "allauth" : provider, callbackURL: appCallback(targetPath, window.location.origin), newUserCallbackURL: appCallback(targetPath, window.location.origin) });
 			if (response.error) throw response.error;
 		} catch (error) {
@@ -714,27 +994,41 @@ export function SignUp({ className = "", style, afterSignUpUrl: target, checkEma
 			setConnecting(false);
 		}
 	}
+	if (context.challenge && alternatives.active) {
+		return <section className={`allauth allauth-card allauth-auth-card ${className}`} style={authCardStyle(style, publicBranding)} aria-label="Verify sign-in">
+			<TwoFactorChallenge afterSignInUrl={targetPath} logo={logo} />
+		</section>;
+	}
 	return (
 		<section className={`allauth allauth-card allauth-auth-card ${className}`} style={authCardStyle(style, publicBranding)} aria-label={message ? "Check your email" : "Create an account"}>
 			<AuthHeader title={message ? "Check your email" : title} subtitle={message ? "Verify your address to continue." : subtitle} logo={logo} defaultTitle={name ? `Create your ${name} account` : "Create your account"} defaultSubtitle="Welcome! Please fill in the details to get started." />
 			<div className="allauth-auth-body">
-				<Notice message={error} error /><Notice message={message} />
-				{!capabilities ? <ConfigState /> : capabilities.signUpEnabled === false ? <Notice message="Account creation is not enabled for this app." /> : <>
+				{!alternatives.active && <Notice message={error} error />}<Notice message={message} />
+				{!capabilities ? <ConfigState /> : capabilities.signUpEnabled === false ? <Notice message="Account creation is not enabled for this app." /> : alternatives.active ? (
+					<AlternativeSignIn key={alternatives.active} method={alternatives.active} targetPath={targetPath} signUp cancel={() => { setError(""); alternatives.clear(); }} />
+				) : <>
+					{!message && alternatives.buttons}
+					{capabilities.oauthPopup && (capabilities.oidcLabel || capabilities.apple || capabilities.google || capabilities.microsoft) && !message && <label><input type="checkbox" checked={popup} disabled={busy} onChange={(event) => setPopup(event.target.checked)} /> Open provider sign-in in a new window</label>}
+					{capabilities.oidcLabel && !message && <button type="button" className="allauth-secondary allauth-social-button" disabled={busy} onClick={() => void social("allauth_oidc")}>Continue with {capabilities.oidcLabel}</button>}
 					{capabilities.apple && !message && <AppleButton busy={busy} onClick={() => void social("apple")} />}
 					{capabilities.google && !message && <GoogleButton busy={busy} connecting={connecting} onClick={() => void social("google")} />}
 					{capabilities.microsoft && !message && <MicrosoftButton busy={busy} onClick={() => void social("microsoft")} />}
-					{(capabilities.google || capabilities.apple || capabilities.microsoft) && capabilities.emailPassword && !message && <div className="allauth-divider"><span>or</span></div>}
+					{(capabilities.oidcLabel || capabilities.google || capabilities.apple || capabilities.microsoft) && capabilities.emailPassword && !message && <div className="allauth-divider"><span>or</span></div>}
 					{capabilities.emailPassword && !message && <form className="allauth-auth-form" onSubmit={submit}>
 						<div className="allauth-name-grid">
 							<Field label="First name" id={`${id}-first-name`}><input id={`${id}-first-name`} name="firstName" placeholder="First name" autoComplete="given-name" required maxLength={200} value={firstName} onChange={(event) => setFirstName(event.target.value)} disabled={busy} /></Field>
 							<Field label="Last name (optional)" id={`${id}-last-name`}><input id={`${id}-last-name`} name="lastName" placeholder="Last name" autoComplete="family-name" maxLength={200} value={lastName} onChange={(event) => setLastName(event.target.value)} disabled={busy} /></Field>
 						</div>
 						<Field label="Email address" id={`${id}-email`}><input id={`${id}-email`} name="email" type="email" placeholder="Enter your email address" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} disabled={busy} /></Field>
+						{username && <Field label="Username (optional)" id={`${id}-username`}>
+							<input id={`${id}-username`} name="username" type="text" autoComplete="username" maxLength={30} value={handle} onChange={(event) => setHandle(event.target.value)} disabled={busy} />
+						</Field>}
 						<PasswordField id={`${id}-password`} value={password} onChange={setPassword} autoComplete="new-password" minLength={passwordPolicy.minLength} maxLength={passwordPolicy.maxLength} disabled={busy} />
 						<p className="allauth-muted">{passwordPolicyDescription(passwordPolicy)}</p>
-						<button type="submit" className="allauth-primary" disabled={busy}>{busy ? "Creating account…" : "Continue"}<ArrowRight size={16} aria-hidden="true" /></button>
+						{bot.field}
+						<button type="submit" className="allauth-primary" disabled={busy || bot.blocked}>{busy ? "Creating account…" : "Continue"}<ArrowRight size={16} aria-hidden="true" /></button>
 					</form>}
-					{!capabilities.emailPassword && !capabilities.google && !capabilities.apple && !capabilities.microsoft && <Notice message="Account creation is not enabled for this app." />}
+					{!alternatives.buttons.length && !capabilities.emailPassword && !capabilities.google && !capabilities.apple && !capabilities.microsoft && !capabilities.oidcLabel && <Notice message="Account creation is not enabled for this app." />}
 				</>}
 			</div>
 			<AuthFooter><p>{message ? "Already verified?" : "Already have an account?"} <a href={withAuthReturnTo(signInPath ?? context.signInUrl, intent)}>Sign in</a></p></AuthFooter>
@@ -1023,8 +1317,8 @@ export function UserProfile({ className = "", style, signInUrl, section = "all",
  return <section className={`allauth ${embedded ? "allauth-profile-embedded" : "allauth-card"} ${className}`} style={style} aria-label="Account profile"><div className="allauth-stack"><h2>{section === "profile" ? "Profile details" : section === "security" ? "Security" : "Your account"}</h2>
   {session.isPending ? <Loading/> : session.error ? <Notice message={authError(session.error)} error/> : !session.data ? <p><a href={signInPath}>Sign in</a> to manage your account.</p> : <>
    <ProfileForms key={`${session.data.user.id}-${section}`} user={session.data.user} section={section} onUpdated={async () => { await session.refetch({ query: { disableCookieCache: true } }); await onUpdated?.(); }}/>
-   {section !== "security" && <ConnectedAccounts/>}
-   {section !== "profile" && <><SecuritySettings user={session.data.user}/><Sessions signInUrl={signInPath}/></>}
+   {section !== "security" && <><ConnectedAccounts/>{context.capabilities?.tenantBilling && <TenantBillingPanel key={session.data.user.id} basePath={context.basePath}/>}</>}
+   {section !== "profile" && <><SecuritySettings user={session.data.user}/>{(context.capabilities?.sms || context.capabilities?.phoneSettings) && <PhoneSettings key={session.data.user.id} basePath={context.basePath}/>}<Sessions signInUrl={signInPath}/></>}
   </>}
  </div></section>;
 }
@@ -1389,3 +1683,6 @@ export function OrganizationSwitcher({
 		</section>
 	);
 }
+
+export { createTenantBillingClient } from "./tenant-billing";
+export { TenantBillingPanel };

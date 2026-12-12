@@ -1,5 +1,5 @@
-import { createHash, createHmac } from "node:crypto";
-import { isIP } from "node:net";
+import { popupCompletion } from "./oauth-popup";
+import { isProxyIP, responseCookies, signProxyRequest } from "./proxy-transport";
 import type { AllAuthSupportAccessOptions } from "./support-server";
 import { createSupportRoutes } from "./support-server";
 import { createBrokerTwoFactorRoutes } from "./broker-two-factor-server";
@@ -21,6 +21,12 @@ export interface AllAuthProxyOptions {
 	getClientIP?: (request: Request) => string | undefined;
 }
 const exactPaths = new Set([
+	"sdk/tenant-billing",
+	"phone-number/status",
+	"phone-number/send-otp",
+	"phone-number/verify",
+	"phone-number/remove",
+	"sign-in/phone-number",
 	"get-session",
 	"sign-out",
 	"sign-in/email",
@@ -231,7 +237,7 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 		? createBrokerTwoFactorRoutes(options.project, app, remote, options.brokerTwoFactor)
 		: null;
 	const cookieHeaders = (upstream: Response) =>
-		upstream.headers.getSetCookie().flatMap((cookie) => {
+		responseCookies(upstream.headers).flatMap((cookie) => {
 			if (
 				!cookie
 					.split("=", 1)[0]
@@ -267,6 +273,10 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 			const value = request.headers.get(name);
 			if (value) headers.set(name, value);
 		}
+		if (endpoint === "sign-up/email" || endpoint === "phone-number/send-otp") {
+			const challenge = request.headers.get("x-allauth-challenge");
+			if (challenge && challenge.length <= 2048) headers.set("x-allauth-challenge", challenge);
+		}
 		const sdkVersion = request.headers.get("x-allauth-sdk-version");
 		// Advisory installation metadata never grants authentication or permission.
 		if (
@@ -296,26 +306,8 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 				)
 				.join("; "),
 		);
-		const timestamp = String(Math.floor(Date.now() / 1000));
 		const ip = options.getClientIP?.(request) || "";
-		if (ip && !isIP(ip)) throw new Error("Invalid hosting provider address");
-		const signingInput = [
-			timestamp,
-			method,
-			`${target.pathname}${target.search}`,
-			app.origin,
-			ip,
-			createHash("sha256").update(bytes).digest("hex"),
-		].join("\n");
-		headers.set("allauth-proxy-timestamp", timestamp);
-		headers.set("allauth-proxy-origin", app.origin);
-		headers.set("allauth-proxy-ip", ip);
-		headers.set(
-			"allauth-proxy-signature",
-			createHmac("sha256", options.proxySecret)
-				.update(signingInput)
-				.digest("hex"),
-		);
+		await signProxyRequest(headers, options.proxySecret, target, method, app.origin, ip, bytes);
 		return fetch(target, {
 			method,
 			headers,
@@ -362,6 +354,7 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 				{ error: { message: error } },
 				{ status, headers: { "cache-control": "no-store" } },
 			);
+		if (request.method === "GET" && endpoint === "popup-return") return popupCompletion();
 		if (support && endpoint.startsWith("support/"))
 			return support(request, endpoint);
 		if (brokerTwoFactor && endpoint === "broker-two-factor/accept")
@@ -369,6 +362,8 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 		if (
 			!["GET", "POST"].includes(request.method) ||
 			!(exactPaths.has(endpoint) || pluginPath.test(endpoint) ||
+				(request.method === "POST" && (endpoint === "sign-in/sso" || endpoint === "organization/join-managed")) ||
+				(request.method === "GET" && /^sso\/callback\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/.test(endpoint)) ||
 				brokerTwoFactor && endpoint === "broker-two-factor/verify" && request.method === "POST")
 		)
 			return failure(
@@ -432,7 +427,7 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 			// The native provider still validates signed state, nonce, code and token.
 		}
 		const ip = options.getClientIP?.(request) || "";
-		if (ip && !isIP(ip))
+		if (ip && !isProxyIP(ip))
 			return failure(
 				"The hosting provider supplied an invalid client address.",
 				500,
@@ -486,7 +481,7 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 					return Response.json(brokerTwoFactor.completion(data, resultHeaders), {
 						status: upstream.status, headers: resultHeaders,
 					});
-				return Response.json(browserResponse(upstream.ok && brokerTwoFactor ? brokerTwoFactor.decorate(endpoint, data, resultHeaders) : data), {
+				return Response.json(browserResponse(upstream.ok && brokerTwoFactor ? await brokerTwoFactor.decorate(endpoint, data, resultHeaders) : data), {
 					status: upstream.status,
 					headers: resultHeaders,
 				});

@@ -16,6 +16,7 @@
     "node": ">=22.22.3"
   },
   "devDependencies": {
+    "@allauth/js": "workspace:*",
     "@allauth/react": "workspace:*",
     "@types/node": "22.19.9",
     "@types/react": "19.2.13",
@@ -25,6 +26,7 @@
     "react": "19.2.7",
     "react-dom": "19.2.7",
     "tsx": "4.21.0",
-    "typescript": "5.9.3"
+    "typescript": "5.9.3",
+    "@allauth/server": "workspace:*"
   }
 }

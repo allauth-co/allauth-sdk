@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "package": "@allauth/react",
   "allowedPackagedFiles": [
     "BETTER_AUTH_UI.md",
@@ -11,6 +11,7 @@
     "avatar-upload.tsx",
     "branding.ts",
     "broker-two-factor-server.ts",
+    "client-core.ts",
     "client-passkeys.ts",
     "client-query.ts",
     "client.ts",
@@ -21,14 +22,47 @@
     "helpers.ts",
     "invitations.ts",
     "next.ts",
+    "oauth-popup.ts",
     "organization-profile.tsx",
     "package.json",
     "passkey.ts",
     "password-policy.ts",
+    "phone.tsx",
+    "proxy-transport.ts",
     "react.tsx",
     "styles.css",
     "support-banner.tsx",
     "support-server.ts",
+    "tenant-billing-panel.tsx",
+    "tenant-billing.ts",
     "ui.tsx"
-  ]
+  ],
+  "allowedPortableFiles": {
+    "js": [
+      "README.md",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "package.json",
+      "src/sdk-js/index.ts",
+      "src/sdk/client-core.ts",
+      "src/sdk/client-passkeys.ts",
+      "src/sdk/client-query.ts",
+      "src/sdk/helpers.ts",
+      "src/sdk/oauth-popup.ts",
+      "src/sdk/tenant-billing.ts"
+    ],
+    "server": [
+      "README.md",
+      "dist/index.d.ts",
+      "dist/index.js",
+      "package.json",
+      "src/sdk-server/index.ts",
+      "src/sdk/broker-two-factor-server.ts",
+      "src/sdk/helpers.ts",
+      "src/sdk/next.ts",
+      "src/sdk/oauth-popup.ts",
+      "src/sdk/proxy-transport.ts",
+      "src/sdk/support-server.ts"
+    ]
+  }
 }

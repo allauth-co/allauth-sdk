@@ -19,5 +19,8 @@
   "allauth-react-1.4.5.tgz": "63c5fc7cdf264f92f065d800ef0b6ea53650ccb5f5d3232ac1ff6633d6e5c397",
   "allauth-react-1.4.6.tgz": "3e19d53f8fd90267b525412cdbeebe9182180608d8621777b81b6dfc6d1e69b5",
   "allauth-react-1.4.7.tgz": "341f8c6441f8e3edd7dbeb31ff4466247a177ed60c24b56c9f62c526cdc39e01",
-  "allauth-react-2.0.0.tgz": "53618c4834c622ec489435ae80f0dc113f415600894edd86db38660075f2a4da"
+  "allauth-react-2.0.0.tgz": "53618c4834c622ec489435ae80f0dc113f415600894edd86db38660075f2a4da",
+  "allauth-react-2.1.0.tgz": "3262d439bb07e2b99c165018cc38dc2deaea84909ef3602455e97701193b2c7e",
+  "allauth-js-1.0.0.tgz": "5ad8e806d74df16be1811dcb4548d789579b58c9167dd2703c9533f9b1c2cae0",
+  "allauth-server-1.0.0.tgz": "3a6334ca2db3a5fe84ac7aeaac876da73f7eb49e3f06cb26479cf27706fe33af"
 }
