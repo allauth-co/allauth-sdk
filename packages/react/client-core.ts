@@ -1,20 +1,23 @@
-import { createPasskeyActions } from "./client-passkeys";
 import type { AllAuthPasskey } from "./client-passkeys";
-import { createClientQuery } from "./client-query";
+import { createPasskeyActions } from "./client-passkeys";
 import type {
 	ClientQuery,
 	ClientQueryOptions,
 	ClientResult,
 	QueryState,
 } from "./client-query";
+import { createClientQuery } from "./client-query";
 import { authError, proxyBasePath } from "./helpers";
 
-export type { AllAuthClientError } from "./client-query";
 export type { AllAuthPasskey } from "./client-passkeys";
+export type { AllAuthClientError } from "./client-query";
 
 /** JSON attributes chosen by an application for display to its users. */
 export type AllAuthPublicMetadata =
-	| null | boolean | number | string
+	| null
+	| boolean
+	| number
+	| string
 	| AllAuthPublicMetadata[]
 	| { [key: string]: AllAuthPublicMetadata };
 
@@ -645,7 +648,9 @@ export function createBrowserClient(
 	const observers = new Set<() => void>();
 	function observeOrganization(listener: () => void) {
 		observers.add(listener);
-		return () => { observers.delete(listener); };
+		return () => {
+			observers.delete(listener);
+		};
 	}
 	function invalidateActiveOrganization(clear = false) {
 		organizationRevision++;
@@ -717,22 +722,62 @@ export function createBrowserClient(
 			if (previous === session.read()) listener(previous);
 			return unsubscribe;
 		},
-		useSession: () => useStore(session.subscribe, session.read, session.readServer),
-		useListOrganizations: () => useStore(organizations.subscribe, organizations.read, organizations.readServer),
-		useActiveOrganization: () => useStore(activeOrganization.subscribe, activeOrganization.read, activeOrganization.readServer),
-		useActiveMember: () => useStore(activeMember.subscribe, activeMember.read, activeMember.readServer),
-		useActiveMemberRole: () => useStore(activeMemberRole.subscribe, activeMemberRole.read, activeMemberRole.readServer),
+		useSession: () =>
+			useStore(session.subscribe, session.read, session.readServer),
+		useListOrganizations: () =>
+			useStore(
+				organizations.subscribe,
+				organizations.read,
+				organizations.readServer,
+			),
+		useActiveOrganization: () =>
+			useStore(
+				activeOrganization.subscribe,
+				activeOrganization.read,
+				activeOrganization.readServer,
+			),
+		useActiveMember: () =>
+			useStore(
+				activeMember.subscribe,
+				activeMember.read,
+				activeMember.readServer,
+			),
+		useActiveMemberRole: () =>
+			useStore(
+				activeMemberRole.subscribe,
+				activeMemberRole.read,
+				activeMemberRole.readServer,
+			),
 		/** Recheck permission displays after local organization or role changes. */
-		useOrganizationRevision: () => useStore(observeOrganization, () => organizationRevision, () => 0),
-		useListPasskeys: () => useStore(passkeys.subscribe, passkeys.read, passkeys.readServer),
+		useOrganizationRevision: () =>
+			useStore(
+				observeOrganization,
+				() => organizationRevision,
+				() => 0,
+			),
+		useListPasskeys: () =>
+			useStore(passkeys.subscribe, passkeys.read, passkeys.readServer),
 		phone: {
-			status: postOptional<{ sms: boolean; suffix: string | null; challenge: boolean; siteKey: string | null }, Record<never, never>>("phone-number/status"),
-			sendCode: post<{ id: string }, { phone: string; purpose: "sign-in" | "enroll" }>("phone-number/send-otp"),
+			status: postOptional<
+				{
+					sms: boolean;
+					suffix: string | null;
+					challenge: boolean;
+					siteKey: string | null;
+				},
+				Record<never, never>
+			>("phone-number/status"),
+			sendCode: post<
+				{ id: string },
+				{ phone: string; purpose: "sign-in" | "enroll" }
+			>("phone-number/send-otp"),
 			verify: post<Status, { id: string; code: string }>("phone-number/verify"),
 			remove: postOptional<Status, Record<never, never>>("phone-number/remove"),
 		},
 		signIn: {
-			phone: post<Authentication, { id: string; code: string }>("sign-in/phone-number"),
+			phone: post<Authentication, { id: string; code: string }>(
+				"sign-in/phone-number",
+			),
 			email: post<
 				Authentication,
 				{

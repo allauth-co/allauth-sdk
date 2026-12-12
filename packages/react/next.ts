@@ -1,12 +1,16 @@
+import type { AllAuthBrokerTwoFactorOptions } from "./broker-two-factor-server";
+import { createBrokerTwoFactorRoutes } from "./broker-two-factor-server";
 import { popupCompletion } from "./oauth-popup";
-import { isProxyIP, responseCookies, signProxyRequest } from "./proxy-transport";
+import {
+	isProxyIP,
+	responseCookies,
+	signProxyRequest,
+} from "./proxy-transport";
 import type { AllAuthSupportAccessOptions } from "./support-server";
 import { createSupportRoutes } from "./support-server";
-import { createBrokerTwoFactorRoutes } from "./broker-two-factor-server";
-import type { AllAuthBrokerTwoFactorOptions } from "./broker-two-factor-server";
 
-export type { AllAuthSupportAccessOptions } from "./support-server";
 export type { AllAuthBrokerTwoFactorOptions } from "./broker-two-factor-server";
+export type { AllAuthSupportAccessOptions } from "./support-server";
 
 export interface AllAuthProxyOptions {
 	project: string;
@@ -234,7 +238,12 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 			);
 	const prefix = `allauth_project_${options.project}.`;
 	const brokerTwoFactor = options.brokerTwoFactor
-		? createBrokerTwoFactorRoutes(options.project, app, remote, options.brokerTwoFactor)
+		? createBrokerTwoFactorRoutes(
+				options.project,
+				app,
+				remote,
+				options.brokerTwoFactor,
+			)
 		: null;
 	const cookieHeaders = (upstream: Response) =>
 		responseCookies(upstream.headers).flatMap((cookie) => {
@@ -275,7 +284,8 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 		}
 		if (endpoint === "sign-up/email" || endpoint === "phone-number/send-otp") {
 			const challenge = request.headers.get("x-allauth-challenge");
-			if (challenge && challenge.length <= 2048) headers.set("x-allauth-challenge", challenge);
+			if (challenge && challenge.length <= 2048)
+				headers.set("x-allauth-challenge", challenge);
 		}
 		const sdkVersion = request.headers.get("x-allauth-sdk-version");
 		// Advisory installation metadata never grants authentication or permission.
@@ -307,7 +317,15 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 				.join("; "),
 		);
 		const ip = options.getClientIP?.(request) || "";
-		await signProxyRequest(headers, options.proxySecret, target, method, app.origin, ip, bytes);
+		await signProxyRequest(
+			headers,
+			options.proxySecret,
+			target,
+			method,
+			app.origin,
+			ip,
+			bytes,
+		);
 		return fetch(target, {
 			method,
 			headers,
@@ -354,17 +372,28 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 				{ error: { message: error } },
 				{ status, headers: { "cache-control": "no-store" } },
 			);
-		if (request.method === "GET" && endpoint === "popup-return") return popupCompletion();
+		if (request.method === "GET" && endpoint === "popup-return")
+			return popupCompletion();
 		if (support && endpoint.startsWith("support/"))
 			return support(request, endpoint);
 		if (brokerTwoFactor && endpoint === "broker-two-factor/accept")
 			return brokerTwoFactor.accept(request);
 		if (
 			!["GET", "POST"].includes(request.method) ||
-			!(exactPaths.has(endpoint) || pluginPath.test(endpoint) ||
-				(request.method === "POST" && (endpoint === "sign-in/sso" || endpoint === "organization/join-managed")) ||
-				(request.method === "GET" && /^sso\/callback\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/.test(endpoint)) ||
-				brokerTwoFactor && endpoint === "broker-two-factor/verify" && request.method === "POST")
+			!(
+				exactPaths.has(endpoint) ||
+				pluginPath.test(endpoint) ||
+				(request.method === "POST" &&
+					(endpoint === "sign-in/sso" ||
+						endpoint === "organization/join-managed")) ||
+				(request.method === "GET" &&
+					/^sso\/callback\/(?!\.{1,2}$)[A-Za-z0-9._-]{1,128}$/.test(
+						endpoint,
+					)) ||
+				(brokerTwoFactor &&
+					endpoint === "broker-two-factor/verify" &&
+					request.method === "POST")
+			)
 		)
 			return failure(
 				"This auth endpoint is not available through the app integration.",
@@ -477,14 +506,29 @@ export function createAllAuthProxy(options: AllAuthProxyOptions) {
 						headers: resultHeaders,
 					});
 				const data: unknown = JSON.parse(body);
-				if (brokerTwoFactor && endpoint === "broker-two-factor/verify" && upstream.ok)
-					return Response.json(brokerTwoFactor.completion(data, resultHeaders), {
-						status: upstream.status, headers: resultHeaders,
-					});
-				return Response.json(browserResponse(upstream.ok && brokerTwoFactor ? await brokerTwoFactor.decorate(endpoint, data, resultHeaders) : data), {
-					status: upstream.status,
-					headers: resultHeaders,
-				});
+				if (
+					brokerTwoFactor &&
+					endpoint === "broker-two-factor/verify" &&
+					upstream.ok
+				)
+					return Response.json(
+						brokerTwoFactor.completion(data, resultHeaders),
+						{
+							status: upstream.status,
+							headers: resultHeaders,
+						},
+					);
+				return Response.json(
+					browserResponse(
+						upstream.ok && brokerTwoFactor
+							? await brokerTwoFactor.decorate(endpoint, data, resultHeaders)
+							: data,
+					),
+					{
+						status: upstream.status,
+						headers: resultHeaders,
+					},
+				);
 			}
 			return new Response(upstream.body, {
 				status: upstream.status,

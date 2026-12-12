@@ -3,14 +3,25 @@ import { signInWithPopup } from "../sdk/oauth-popup";
 import { createTenantBillingClient } from "../sdk/tenant-billing";
 
 export type {
-	AllAuthClientError, AllAuthInvitation, AllAuthOrganization,
-	AllAuthOrganizationMember, AllAuthOrganizationRole, AllAuthPasskey,
-	AllAuthPermissions, AllAuthSession, AllAuthSessionState, AllAuthTeam,
-	AllAuthTeamMember, AllAuthUser,
+	AllAuthClientError,
+	AllAuthInvitation,
+	AllAuthOrganization,
+	AllAuthOrganizationMember,
+	AllAuthOrganizationRole,
+	AllAuthPasskey,
+	AllAuthPermissions,
+	AllAuthSession,
+	AllAuthSessionState,
+	AllAuthTeam,
+	AllAuthTeamMember,
+	AllAuthUser,
 } from "../sdk/client-core";
 export type { ClientResult } from "../sdk/client-query";
-export type { TenantBillingScope, TenantBillingState } from "../sdk/tenant-billing";
 export { appCallback, appPath } from "../sdk/helpers";
+export type {
+	TenantBillingScope,
+	TenantBillingState,
+} from "../sdk/tenant-billing";
 
 /** Configure a single same-origin application proxy. Credentials belong on the server. */
 export interface AllAuthBrowserOptions {
@@ -21,12 +32,19 @@ export interface AllAuthBrowserOptions {
 /** Use in the browser after hydration. No network traffic starts until the first request or subscription. */
 export function createAllAuthClient(options: AllAuthBrowserOptions = {}) {
 	if (typeof window === "undefined") {
-		throw new Error("Create an AllAuth browser client only after the page has loaded.");
+		throw new Error(
+			"Create an AllAuth browser client only after the page has loaded.",
+		);
 	}
 	const { basePath = "/api/allauth", onTwoFactorRedirect = () => {} } = options;
 	const {
-		useSession, useListOrganizations, useActiveOrganization,
-		useActiveMember, useActiveMemberRole, useListPasskeys, ...client
+		useSession,
+		useListOrganizations,
+		useActiveOrganization,
+		useActiveMember,
+		useActiveMemberRole,
+		useListPasskeys,
+		...client
 	} = createBrowserClient(basePath, onTwoFactorRedirect);
 	return {
 		...client,

@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-	createTenantBillingClient,
-	type TenantBillingState,
-} from "./tenant-billing";
+import type { TenantBillingState } from "./tenant-billing";
+import { createTenantBillingClient } from "./tenant-billing";
 
 export interface TenantBillingPanelProps {
 	basePath?: string;

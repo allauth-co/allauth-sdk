@@ -9,5 +9,10 @@ export function createAllAuthClient(
 	basePath: string,
 	onTwoFactorRedirect: (methods?: string[]) => void,
 ) {
-	return createBrowserClient(basePath, onTwoFactorRedirect, useSyncExternalStore, sdkPackage.version);
+	return createBrowserClient(
+		basePath,
+		onTwoFactorRedirect,
+		useSyncExternalStore,
+		sdkPackage.version,
+	);
 }

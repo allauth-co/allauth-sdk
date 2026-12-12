@@ -276,6 +276,12 @@ type SessionQuery = {
 /** Latest session data, loading flags and any error reported by the signed proxy. */
 type AllAuthSessionState = QueryState<AllAuthSession, SessionQuery>;
 //#endregion
+//#region sdk/helpers.d.ts
+/** Redirects stay within the embedding app, including after an OAuth callback. */
+declare function appPath(value?: string): string;
+/** Produces the absolute same-origin callback required by the auth service. */
+declare function appCallback(value: string, origin: string): string;
+//#endregion
 //#region sdk/tenant-billing.d.ts
 type TenantBillingState = {
   enabled: false;
@@ -297,12 +303,6 @@ type TenantBillingState = {
 type TenantBillingScope = {
   organizationId?: string;
 };
-//#endregion
-//#region sdk/helpers.d.ts
-/** Redirects stay within the embedding app, including after an OAuth callback. */
-declare function appPath(value?: string): string;
-/** Produces the absolute same-origin callback required by the auth service. */
-declare function appCallback(value: string, origin: string): string;
 //#endregion
 //#region sdk-js/index.d.ts
 /** Configure a single same-origin application proxy. Credentials belong on the server. */

@@ -1,5 +1,5 @@
-import { sha256Hex } from "./proxy-transport";
 import { appPath } from "./helpers";
+import { sha256Hex } from "./proxy-transport";
 
 /** Enable only when the app renders the matching SDK SignIn challenge. */
 export interface AllAuthBrokerTwoFactorOptions {
@@ -64,7 +64,11 @@ export function createBrokerTwoFactorRoutes(
 				},
 			});
 		},
-		async decorate(endpoint: string, data: unknown, headers: Headers): Promise<unknown> {
+		async decorate(
+			endpoint: string,
+			data: unknown,
+			headers: Headers,
+		): Promise<unknown> {
 			if (
 				endpoint !== "sign-in/social" ||
 				!data ||

@@ -1,3 +1,9 @@
+//#region sdk/broker-two-factor-server.d.ts
+/** Enable only when the app renders the matching SDK SignIn challenge. */
+interface AllAuthBrokerTwoFactorOptions {
+  signInUrl: string;
+}
+//#endregion
 //#region sdk/support-server.d.ts
 /** Explicit server opt-in for connected-application support sessions. */
 interface AllAuthSupportAccessOptions {
@@ -8,12 +14,6 @@ interface AllAuthSupportAccessOptions {
   afterStartUrl?: string;
   /** Exact main-app administrator destination for isolated application support. */
   applicationReturnUrl?: string;
-}
-//#endregion
-//#region sdk/broker-two-factor-server.d.ts
-/** Enable only when the app renders the matching SDK SignIn challenge. */
-interface AllAuthBrokerTwoFactorOptions {
-  signInUrl: string;
 }
 //#endregion
 //#region sdk/next.d.ts

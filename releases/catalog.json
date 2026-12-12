@@ -2937,7 +2937,7 @@
       "upgradeUrl": "https://github.com/allauth-co/allauth-sdk/blob/v2.1.0/packages/react/README.md",
       "changelogUrl": "https://allauth.co/releases/sdk-2-1-0",
       "downloadUrl": "https://allauth.co/sdk/allauth-react-2.1.0.tgz",
-      "sha256": "3262d439bb07e2b99c165018cc38dc2deaea84909ef3602455e97701193b2c7e",
+      "sha256": "e9cea0cf705fac998d5e01781d5e0aadd4969fda671f030715b0386e5de3dd3d",
       "sourceUrl": "https://github.com/allauth-co/allauth-sdk/tree/v2.1.0/packages/react",
       "provenance": [
         {
@@ -2993,18 +2993,18 @@
         },
         {
           "path": "branding.ts",
-          "sha256": "42092eefadee1f8d64fde3be2e9ead1d5f0c4e4a15907cd124d7f1307aa41908",
-          "bytes": 8474
+          "sha256": "c8395c61569133b9c28de40486c9dc514da66d05aa58295cd41946cbc0fdf740",
+          "bytes": 8914
         },
         {
           "path": "broker-two-factor-server.ts",
-          "sha256": "1aedf2dd298d0f3df671be614ab6a11aae1385a900f103601c9346d0ea4d5e5e",
-          "bytes": 4522
+          "sha256": "c3e9f4b34c0b9ffc37592abb83ad6f9ed87e94f51308d2d3f873ad336b3a2128",
+          "bytes": 4536
         },
         {
           "path": "client-core.ts",
-          "sha256": "76b6121ef8a23a805e16c0ba5598704554a1601ba1fd1be147a2f4d14f205335",
-          "bytes": 27332
+          "sha256": "9e900303e37f7a09dbf205c448934e50f316d349f2060cd94e82724981e6ef69",
+          "bytes": 27512
         },
         {
           "path": "client-passkeys.ts",
@@ -3018,8 +3018,8 @@
         },
         {
           "path": "client.ts",
-          "sha256": "ad54e30101b5ad9aa6cf957972b24e9ed43e0fb030d1170ce74bf7fbb80ccd02",
-          "bytes": 481
+          "sha256": "f8c69b2e9acbf750a453afd1f4334f0447d174cbd91d9a73f9a31621f7091f86",
+          "bytes": 493
         },
         {
           "path": "dialog.tsx",
@@ -3053,18 +3053,18 @@
         },
         {
           "path": "next.ts",
-          "sha256": "4bcf6d6997a39bc878963c9a26ff0c08cfeae2cad90903880d8b9054b99109b0",
-          "bytes": 16804
+          "sha256": "92b48cd5ef7396553d3b6b4bf0eabfbe7ddea854fa0a0cbeb5162d44e91aba63",
+          "bytes": 17016
         },
         {
           "path": "oauth-popup.ts",
-          "sha256": "651e84d573e9abe8ab494cc385be5a4c31325aec4e232b249fce2820538d9e24",
-          "bytes": 3534
+          "sha256": "e142a547c02bd19c767ed1eb8139e3534e7ecf88f95766c788713c4f9e71ce18",
+          "bytes": 3647
         },
         {
           "path": "organization-profile.tsx",
-          "sha256": "2f72c54cf5194e2ed26275d0f946440a643f89279759e5ea71cf3d501bcbd0c9",
-          "bytes": 45783
+          "sha256": "e06accc1126e17707a2d4ce8d55782c31ac5b4a19e16a4181651e63f977e857c",
+          "bytes": 59952
         },
         {
           "path": "package.json",
@@ -3083,18 +3083,18 @@
         },
         {
           "path": "phone.tsx",
-          "sha256": "7cc79028d849300db69159aeed6a2408dd87402abe0997cfe0bbe7168fbd8580",
+          "sha256": "cb68c422109b0b1e0d2d6b77efcd2088890c65ba3d34a54355a2024b6d52a15b",
           "bytes": 10598
         },
         {
           "path": "proxy-transport.ts",
-          "sha256": "8e6431b43fe1bd2bfcc7754c73e593c3c4ac802394b51c623a16c486e33c7076",
-          "bytes": 2697
+          "sha256": "01c1dcca5525c1a036e03a30b055a0733478489022db00170d44bca1e4824c87",
+          "bytes": 2758
         },
         {
           "path": "react.tsx",
-          "sha256": "b6eb47ffc1b81b7ead859f5ed5962f42f770b8a01836a5580680b57193e83db2",
-          "bytes": 85148
+          "sha256": "fa4973dd60ef3f09d4fa7a0ed055dc8e40e7e7abeab4ba9189b4d8421c00990c",
+          "bytes": 97006
         },
         {
           "path": "styles.css",
@@ -3113,8 +3113,8 @@
         },
         {
           "path": "tenant-billing-panel.tsx",
-          "sha256": "fd775b5c328b975e70a8ac75aaf7eeda10038ff8cf5e2bd0da1e29c7afea327f",
-          "bytes": 4549
+          "sha256": "6c6fd1e3c155f8b83f8a6f735f1135e1c4df3f1b6cd9cdff4945b5b1258d638b",
+          "bytes": 4581
         },
         {
           "path": "tenant-billing.ts",
@@ -3123,7 +3123,7 @@
         },
         {
           "path": "ui.tsx",
-          "sha256": "e9432eb9c8f06e3fd08cce2fd4644217411e35921b4230cf345b22057eeb5222",
+          "sha256": "2c565c68d2fc2934ec2b0fc7c24897d3ecee02a2202685c0760a0f7572860eac",
           "bytes": 1045
         }
       ]
@@ -3144,7 +3144,7 @@
       "upgradeUrl": "https://github.com/allauth-co/allauth-sdk/blob/js-v1.0.0/packages/js/README.md",
       "changelogUrl": "https://allauth.co/releases/sdk-js-1-0-0",
       "downloadUrl": "https://allauth.co/sdk/allauth-js-1.0.0.tgz",
-      "sha256": "5ad8e806d74df16be1811dcb4548d789579b58c9167dd2703c9533f9b1c2cae0",
+      "sha256": "2e0e2df9558667f3457c55907c9813806418ac9ef4c5c6655495ac9eb37845f5",
       "sourceUrl": "https://github.com/allauth-co/allauth-sdk/tree/js-v1.0.0/packages/js",
       "provenance": [
         {
@@ -3172,7 +3172,7 @@
         },
         {
           "path": "dist/index.d.ts",
-          "sha256": "ea24a88c38fbab022848eee265eafa1399bb80fb3eb4b96e1751f53e8e5bf7fd",
+          "sha256": "1bdfb6368eab6ff11d01bbd4bea426ba12904c157544793d97f5ddc0abed48f9",
           "bytes": 47122
         },
         {
@@ -3187,13 +3187,13 @@
         },
         {
           "path": "src/sdk-js/index.ts",
-          "sha256": "cae6c492e7f04ac7008ca01adf2b5c64711e53193a61cbf8b6000c4257b596f3",
-          "bytes": 1867
+          "sha256": "d92ccc4c8e018fef6125d97f6cc4135c5243eaa5b4d4dd8ac960ef72a4c72704",
+          "bytes": 1896
         },
         {
           "path": "src/sdk/client-core.ts",
-          "sha256": "76b6121ef8a23a805e16c0ba5598704554a1601ba1fd1be147a2f4d14f205335",
-          "bytes": 27332
+          "sha256": "9e900303e37f7a09dbf205c448934e50f316d349f2060cd94e82724981e6ef69",
+          "bytes": 27512
         },
         {
           "path": "src/sdk/client-passkeys.ts",
@@ -3212,8 +3212,8 @@
         },
         {
           "path": "src/sdk/oauth-popup.ts",
-          "sha256": "651e84d573e9abe8ab494cc385be5a4c31325aec4e232b249fce2820538d9e24",
-          "bytes": 3534
+          "sha256": "e142a547c02bd19c767ed1eb8139e3534e7ecf88f95766c788713c4f9e71ce18",
+          "bytes": 3647
         },
         {
           "path": "src/sdk/tenant-billing.ts",
@@ -3238,7 +3238,7 @@
       "upgradeUrl": "https://github.com/allauth-co/allauth-sdk/blob/server-v1.0.0/packages/server/README.md",
       "changelogUrl": "https://allauth.co/releases/sdk-server-1-0-0",
       "downloadUrl": "https://allauth.co/sdk/allauth-server-1.0.0.tgz",
-      "sha256": "3a6334ca2db3a5fe84ac7aeaac876da73f7eb49e3f06cb26479cf27706fe33af",
+      "sha256": "6db783e6574d6539eecba01e2967782e91b6a8111457b7c2ec64ca687358d392",
       "sourceUrl": "https://github.com/allauth-co/allauth-sdk/tree/server-v1.0.0/packages/server",
       "provenance": [
         {
@@ -3266,12 +3266,12 @@
         },
         {
           "path": "dist/index.d.ts",
-          "sha256": "b5bf90c9dc749be11db4bafc8273a9bccd01f62815c42f04882090b9d693237a",
+          "sha256": "0e13eb9802cf195703fd6f7fc9d069fbd7ec929f2801c1e2dc0728aaa4124a85",
           "bytes": 11153
         },
         {
           "path": "dist/index.js",
-          "sha256": "84752a3ac2cadae5e35177dd4a2b970fac8c60cc3baddc80ad6cba8fc2d23557",
+          "sha256": "4615b7ad05e588bf5f83019f531d9b2dfdbd96a446f3275f22bf7372711f704b",
           "bytes": 57706
         },
         {
@@ -3281,13 +3281,13 @@
         },
         {
           "path": "src/sdk-server/index.ts",
-          "sha256": "c937c5fde89175d67e7053e63c1667909be47c3c402f3d5033bf3b7b7687a76a",
-          "bytes": 28496
+          "sha256": "6f9b3a138eacf0a4fbed711ae87dc65bd547d81d4b79ba6792d93d7bb214c391",
+          "bytes": 29744
         },
         {
           "path": "src/sdk/broker-two-factor-server.ts",
-          "sha256": "1aedf2dd298d0f3df671be614ab6a11aae1385a900f103601c9346d0ea4d5e5e",
-          "bytes": 4522
+          "sha256": "c3e9f4b34c0b9ffc37592abb83ad6f9ed87e94f51308d2d3f873ad336b3a2128",
+          "bytes": 4536
         },
         {
           "path": "src/sdk/helpers.ts",
@@ -3296,18 +3296,18 @@
         },
         {
           "path": "src/sdk/next.ts",
-          "sha256": "4bcf6d6997a39bc878963c9a26ff0c08cfeae2cad90903880d8b9054b99109b0",
-          "bytes": 16804
+          "sha256": "92b48cd5ef7396553d3b6b4bf0eabfbe7ddea854fa0a0cbeb5162d44e91aba63",
+          "bytes": 17016
         },
         {
           "path": "src/sdk/oauth-popup.ts",
-          "sha256": "651e84d573e9abe8ab494cc385be5a4c31325aec4e232b249fce2820538d9e24",
-          "bytes": 3534
+          "sha256": "e142a547c02bd19c767ed1eb8139e3534e7ecf88f95766c788713c4f9e71ce18",
+          "bytes": 3647
         },
         {
           "path": "src/sdk/proxy-transport.ts",
-          "sha256": "8e6431b43fe1bd2bfcc7754c73e593c3c4ac802394b51c623a16c486e33c7076",
-          "bytes": 2697
+          "sha256": "01c1dcca5525c1a036e03a30b055a0733478489022db00170d44bca1e4824c87",
+          "bytes": 2758
         },
         {
           "path": "src/sdk/support-server.ts",
