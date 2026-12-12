@@ -4,7 +4,7 @@
   "reconstructedHistory": true,
   "importedAt": "2026-10-30T01:38:34.868686+00:00",
   "sourceArchiveCatalog": "https://allauth.co/sdk/integrity.json",
-  "latestVersion": "2.1.0",
+  "latestVersion": "2.2.0",
   "releases": [
     {
       "version": "1.0.0",
@@ -3315,11 +3315,411 @@
           "bytes": 18843
         }
       ]
+    },
+    {
+      "package": "@allauth/react",
+      "version": "2.2.0",
+      "title": "AllAuth React SDK 2.2.0 (@allauth/react)",
+      "summary": "React and Next.js applications can present registration controls, switch signed-in accounts and review project access from a matching signed proxy.",
+      "notes": [
+        "Use the SignUp form for waitlist requests and versioned terms. AccountSwitcher lets a user move between verified accounts already signed in on the same browser.",
+        "Use the client to review agent tasks, respond to verified-domain invitations, manage organisation keys and request a configured token template. The billing panel shows trial and seat coverage when available.",
+        "Upgrade the client and Next.js proxy together, then rebuild. Use a service with the corresponding features enabled. Existing adapters and pinned versions remain available."
+      ],
+      "publishedAt": null,
+      "dateConfidence": "pending",
+      "compatibility": "backward-compatible",
+      "upgradeUrl": "https://github.com/allauth-co/allauth-sdk/blob/v2.2.0/packages/react/README.md",
+      "changelogUrl": "https://allauth.co/releases/sdk-2-2-0",
+      "downloadUrl": "https://allauth.co/sdk/allauth-react-2.2.0.tgz",
+      "sha256": "fa7c817e2eaa2fd2a6eedd473304a7f7ae3b336723a69b1672a4f38a849c4c08",
+      "sourceUrl": "https://github.com/allauth-co/allauth-sdk/tree/v2.2.0/packages/react",
+      "provenance": [
+        {
+          "kind": "release",
+          "details": "The reviewed AllAuth platform SDK archive supplies the exact packaged files. The archive, source hashes and tag are verified together.",
+          "files": [
+            "client-core.ts",
+            "next.ts",
+            "react.tsx",
+            "proxy-transport.ts",
+            "branding.ts",
+            "tenant-billing-panel.tsx"
+          ]
+        }
+      ],
+      "filename": "allauth-react-2.2.0.tgz",
+      "archivePath": "releases/archives/allauth-react-2.2.0.tgz",
+      "checksumPath": "releases/checksums/allauth-react-2.2.0.tgz.sha256",
+      "tag": "v2.2.0",
+      "githubReleaseUrl": "https://github.com/allauth-co/allauth-sdk/releases/tag/v2.2.0",
+      "packagePrivate": true,
+      "sdkLicense": null,
+      "sourceFiles": [
+        {
+          "path": "README.md",
+          "sha256": "9ce33803a15df4e2c529ba4540b3293fee798d6ec8d77549b6b028992e7f9666",
+          "bytes": 19597
+        },
+        {
+          "path": "UI_UPGRADE.md",
+          "sha256": "0d89c507d8a674153953c80711547a521b88519db3d2744f773e3bb69536abb4",
+          "bytes": 3867
+        },
+        {
+          "path": "account-settings.tsx",
+          "sha256": "edcfa96b5e0a0f7cf3122e254a9d0147a0727624851176772be1e1d3b19cffdb",
+          "bytes": 10943
+        },
+        {
+          "path": "allauth-wordmark.tsx",
+          "sha256": "33a358d83663d9fe9cd5da7789302b0b5005e633d7cdbacad07a595b8068a3cf",
+          "bytes": 2445
+        },
+        {
+          "path": "auth-return.ts",
+          "sha256": "11fb99ab4dfad4988e3dbdcf09a7c1216cd72383ebda6760a175691515a73084",
+          "bytes": 3487
+        },
+        {
+          "path": "avatar-upload.tsx",
+          "sha256": "b2101bee74c59dd5db6c66321633fd94bd14c3f9e42662b387abd4854a13b58e",
+          "bytes": 6638
+        },
+        {
+          "path": "branding.ts",
+          "sha256": "ea1b239de74d4eb1e23bc8ae5edc46c322b81e410902c088ae987107fe357b2b",
+          "bytes": 10354
+        },
+        {
+          "path": "broker-two-factor-server.ts",
+          "sha256": "c3e9f4b34c0b9ffc37592abb83ad6f9ed87e94f51308d2d3f873ad336b3a2128",
+          "bytes": 4536
+        },
+        {
+          "path": "client-core.ts",
+          "sha256": "c493b8d86f4ac90f3c29794bfc0acfe1e740280cc02bc042c3e0dbece840a5a3",
+          "bytes": 33000
+        },
+        {
+          "path": "client-passkeys.ts",
+          "sha256": "bf0b3231b8ecd7c26293418fe28b517c44bfe38c80e8846c51edd4deb6ffe5e2",
+          "bytes": 6252
+        },
+        {
+          "path": "client-query.ts",
+          "sha256": "dd2e8be9b034d147a29449e2fda94afb496052f8d29fd4f8c8b47deb79a8f273",
+          "bytes": 3212
+        },
+        {
+          "path": "client.ts",
+          "sha256": "f8c69b2e9acbf750a453afd1f4334f0447d174cbd91d9a73f9a31621f7091f86",
+          "bytes": 493
+        },
+        {
+          "path": "device-accounts.tsx",
+          "sha256": "bb9879354795e5b293d827170e609837834b4b27759cc06d2e71503d9a151df8",
+          "bytes": 4049
+        },
+        {
+          "path": "dialog.tsx",
+          "sha256": "92b0df2de353f1f4b491f71fc24a624aa007a430fc4776666267c33c6f3cd281",
+          "bytes": 5051
+        },
+        {
+          "path": "google-icon.ts",
+          "sha256": "da34e77b4cfecb5fbeaabb8dbb714ca902d2ea48ff6e12df322d086dbda7e946",
+          "bytes": 45114
+        },
+        {
+          "path": "header.css",
+          "sha256": "3ab7cce9f708adea0835dded0c86a22cec99eede4bc3d9bb252965f131d44af0",
+          "bytes": 25814
+        },
+        {
+          "path": "header.tsx",
+          "sha256": "2193d1e68fd913c52cf946a5e4922bee858d51b39477ed0dcdfff2ce2f659c43",
+          "bytes": 13970
+        },
+        {
+          "path": "helpers.ts",
+          "sha256": "20d1ff65bb3a08c2b8f87b30e5b7a4caffc1451fbd1022fd285f1be31de93a50",
+          "bytes": 3215
+        },
+        {
+          "path": "invitations.ts",
+          "sha256": "f267179803e60332aac990a7410fc2f60b3c39a2ab236dca1d55444e9e756fad",
+          "bytes": 3957
+        },
+        {
+          "path": "next.ts",
+          "sha256": "b6239d53d1c79fb825873fc611d03f68df9e1600f092582693ee215b40c4f230",
+          "bytes": 17816
+        },
+        {
+          "path": "oauth-popup.ts",
+          "sha256": "e142a547c02bd19c767ed1eb8139e3534e7ecf88f95766c788713c4f9e71ce18",
+          "bytes": 3647
+        },
+        {
+          "path": "organization-profile.tsx",
+          "sha256": "e06accc1126e17707a2d4ce8d55782c31ac5b4a19e16a4181651e63f977e857c",
+          "bytes": 59952
+        },
+        {
+          "path": "package.json",
+          "sha256": "3116264405fb4156399a57a3ecf94f12820a7be548121555c002ddeae15fbc3b",
+          "bytes": 1328
+        },
+        {
+          "path": "passkey.ts",
+          "sha256": "025c9c047683300457a0e453e476d2cd3424521ccd7208533d62162cef2b05c4",
+          "bytes": 4435
+        },
+        {
+          "path": "password-policy.ts",
+          "sha256": "b1580c5ea33b3962fb19813d775d02005338517934eb6ca1c3e5739600a6e918",
+          "bytes": 2973
+        },
+        {
+          "path": "phone.tsx",
+          "sha256": "cb68c422109b0b1e0d2d6b77efcd2088890c65ba3d34a54355a2024b6d52a15b",
+          "bytes": 10598
+        },
+        {
+          "path": "proxy-transport.ts",
+          "sha256": "01c1dcca5525c1a036e03a30b055a0733478489022db00170d44bca1e4824c87",
+          "bytes": 2758
+        },
+        {
+          "path": "react.tsx",
+          "sha256": "dbe3e62531dec89ac57e45b920da03c79746601e87bfe11cfc9667ab516bfb32",
+          "bytes": 103133
+        },
+        {
+          "path": "styles.css",
+          "sha256": "b9018f97e82dd72528b85ae7374d2ed550fb99eb8c5788c36aaa6aefe2ffd46f",
+          "bytes": 13658
+        },
+        {
+          "path": "support-banner.tsx",
+          "sha256": "17bd4378f7985e7f9a83664f67b835eecc33b5d2362fb2a4239436d74b2b9e46",
+          "bytes": 5972
+        },
+        {
+          "path": "support-server.ts",
+          "sha256": "c40d77f3aefb6b1f7de52e9f0cf5d026563b9a248a3ada9fb4eef124371d1770",
+          "bytes": 18843
+        },
+        {
+          "path": "tenant-billing-panel.tsx",
+          "sha256": "dc20bf74c191ec7da06eba442defd9763cd1cb6addee3d171b5f07011aebfe66",
+          "bytes": 5118
+        },
+        {
+          "path": "tenant-billing.ts",
+          "sha256": "80060acd09727c4e5dbdf999fad3976bdb624b9055235190dd3b2c2825b723c1",
+          "bytes": 2284
+        },
+        {
+          "path": "ui.tsx",
+          "sha256": "41dd6fc04110c54b6dc89e49e1a0c7cbe082e318a6183816ee93f2779851e274",
+          "bytes": 1086
+        }
+      ]
+    },
+    {
+      "package": "@allauth/js",
+      "version": "1.1.0",
+      "title": "AllAuth JavaScript SDK 1.1.0 (@allauth/js)",
+      "summary": "Browser JavaScript applications can handle registration policies, account switching, agent consent and organisation access with a matching same-origin proxy.",
+      "notes": [
+        "Use registration and deviceAccounts for custom browser flows. Refresh account-specific data after switching.",
+        "Review task permissions explicitly, discover domain offers, manage organisation keys or request a configured template token. Treat billing information in the browser as display data.",
+        "Install the new archive, rebuild and upgrade the signed proxy to the matching server or React adapter. Existing methods are retained."
+      ],
+      "publishedAt": null,
+      "dateConfidence": "pending",
+      "compatibility": "backward-compatible",
+      "upgradeUrl": "https://github.com/allauth-co/allauth-sdk/blob/js-v1.1.0/packages/js/README.md",
+      "changelogUrl": "https://allauth.co/releases/sdk-js-1-1-0",
+      "downloadUrl": "https://allauth.co/sdk/allauth-js-1.1.0.tgz",
+      "sha256": "05e0495e44aac8fc6c1e25dac3adc79ac7bbe0ce44ce4193f483c7cf18a663bb",
+      "sourceUrl": "https://github.com/allauth-co/allauth-sdk/tree/js-v1.1.0/packages/js",
+      "provenance": [
+        {
+          "kind": "release",
+          "details": "The reviewed AllAuth platform SDK archive supplies the exact packaged files. The archive, source hashes and tag are verified together.",
+          "files": [
+            "src/sdk-js/index.ts",
+            "dist/index.js",
+            "dist/index.d.ts"
+          ]
+        }
+      ],
+      "filename": "allauth-js-1.1.0.tgz",
+      "archivePath": "releases/archives/allauth-js-1.1.0.tgz",
+      "checksumPath": "releases/checksums/allauth-js-1.1.0.tgz.sha256",
+      "tag": "js-v1.1.0",
+      "githubReleaseUrl": "https://github.com/allauth-co/allauth-sdk/releases/tag/js-v1.1.0",
+      "packagePrivate": true,
+      "sdkLicense": null,
+      "sourceFiles": [
+        {
+          "path": "README.md",
+          "sha256": "b0edb5f676934c374ab8042f8d14ed4b6af2ada7deeb451b378b177902d733a8",
+          "bytes": 5340
+        },
+        {
+          "path": "dist/index.d.ts",
+          "sha256": "1a80c0d248ac46d4450fac5eba865c20a4c899448c81c0b30c6a5891b7a0383c",
+          "bytes": 50307
+        },
+        {
+          "path": "dist/index.js",
+          "sha256": "9ef95a261a82df803f0c4caa060f84c10b06e286fa025786cea6b6969e6032ff",
+          "bytes": 29794
+        },
+        {
+          "path": "package.json",
+          "sha256": "128ae069e23a27358a03aadb6739cdfc2332cbbd1c2847072e7ec5b20aa8fa70",
+          "bytes": 434
+        },
+        {
+          "path": "src/sdk-js/index.ts",
+          "sha256": "8b9bd99d784a2007d204343d6cbea5ff1545894f70bcab2d5dcbb5ea77a70fe9",
+          "bytes": 1957
+        },
+        {
+          "path": "src/sdk/client-core.ts",
+          "sha256": "c493b8d86f4ac90f3c29794bfc0acfe1e740280cc02bc042c3e0dbece840a5a3",
+          "bytes": 33000
+        },
+        {
+          "path": "src/sdk/client-passkeys.ts",
+          "sha256": "bf0b3231b8ecd7c26293418fe28b517c44bfe38c80e8846c51edd4deb6ffe5e2",
+          "bytes": 6252
+        },
+        {
+          "path": "src/sdk/client-query.ts",
+          "sha256": "dd2e8be9b034d147a29449e2fda94afb496052f8d29fd4f8c8b47deb79a8f273",
+          "bytes": 3212
+        },
+        {
+          "path": "src/sdk/helpers.ts",
+          "sha256": "20d1ff65bb3a08c2b8f87b30e5b7a4caffc1451fbd1022fd285f1be31de93a50",
+          "bytes": 3215
+        },
+        {
+          "path": "src/sdk/oauth-popup.ts",
+          "sha256": "e142a547c02bd19c767ed1eb8139e3534e7ecf88f95766c788713c4f9e71ce18",
+          "bytes": 3647
+        },
+        {
+          "path": "src/sdk/tenant-billing.ts",
+          "sha256": "80060acd09727c4e5dbdf999fad3976bdb624b9055235190dd3b2c2825b723c1",
+          "bytes": 2284
+        }
+      ]
+    },
+    {
+      "package": "@allauth/server",
+      "version": "1.1.0",
+      "title": "AllAuth Server SDK 1.1.0 (@allauth/server)",
+      "summary": "The server TypeScript SDK adds machine authentication and signed subscription checks alongside the existing project session and permission APIs.",
+      "notes": [
+        "Use the issuing machine to mint short-lived tokens. Verify the expected audience and required scopes with the receiving machine. Organisation keys also require an explicit organisation ID.",
+        "Keep billing and machine credentials separate. Use billing.guard for subscription requirements. Sending metered usage or seat changes can affect customer charges.",
+        "Install the archive and rebuild. New methods and signed browser routes need the corresponding service release. Existing session, directory and webhook methods are retained."
+      ],
+      "publishedAt": null,
+      "dateConfidence": "pending",
+      "compatibility": "backward-compatible",
+      "upgradeUrl": "https://github.com/allauth-co/allauth-sdk/blob/server-v1.1.0/packages/server/README.md",
+      "changelogUrl": "https://allauth.co/releases/sdk-server-1-1-0",
+      "downloadUrl": "https://allauth.co/sdk/allauth-server-1.1.0.tgz",
+      "sha256": "c39624411dcd4b12c71d46d5746e6b07776a100d9329e8585c9bd186cf0301b2",
+      "sourceUrl": "https://github.com/allauth-co/allauth-sdk/tree/server-v1.1.0/packages/server",
+      "provenance": [
+        {
+          "kind": "release",
+          "details": "The reviewed AllAuth platform SDK archive supplies the exact packaged files. The archive, source hashes and tag are verified together.",
+          "files": [
+            "src/sdk-server/index.ts",
+            "dist/index.js",
+            "dist/index.d.ts"
+          ]
+        }
+      ],
+      "filename": "allauth-server-1.1.0.tgz",
+      "archivePath": "releases/archives/allauth-server-1.1.0.tgz",
+      "checksumPath": "releases/checksums/allauth-server-1.1.0.tgz.sha256",
+      "tag": "server-v1.1.0",
+      "githubReleaseUrl": "https://github.com/allauth-co/allauth-sdk/releases/tag/server-v1.1.0",
+      "packagePrivate": true,
+      "sdkLicense": null,
+      "sourceFiles": [
+        {
+          "path": "README.md",
+          "sha256": "4aa4301be67a60df5079b669cc5f500c8cf585df669c4e4edf43371a21c03346",
+          "bytes": 7096
+        },
+        {
+          "path": "dist/index.d.ts",
+          "sha256": "0e9889a272aea08d78cd423db475bc56019528adbced8f89b630766b06848ab1",
+          "bytes": 14247
+        },
+        {
+          "path": "dist/index.js",
+          "sha256": "1d2de78970d765ae54cc7df8961de7dbcb1cd532c4cbc6bf83f6aa14a7a06c37",
+          "bytes": 66292
+        },
+        {
+          "path": "package.json",
+          "sha256": "b0bd409c733e0ddacd72f871bfbc71449e76cc971cd5e9637f0831db48d56f7b",
+          "bytes": 373
+        },
+        {
+          "path": "src/sdk-server/index.ts",
+          "sha256": "97a88af1b5411f4885683768e6f27c8e9162ad5ebf9b3ae79ac206e8269706b0",
+          "bytes": 39856
+        },
+        {
+          "path": "src/sdk/broker-two-factor-server.ts",
+          "sha256": "c3e9f4b34c0b9ffc37592abb83ad6f9ed87e94f51308d2d3f873ad336b3a2128",
+          "bytes": 4536
+        },
+        {
+          "path": "src/sdk/helpers.ts",
+          "sha256": "20d1ff65bb3a08c2b8f87b30e5b7a4caffc1451fbd1022fd285f1be31de93a50",
+          "bytes": 3215
+        },
+        {
+          "path": "src/sdk/next.ts",
+          "sha256": "b6239d53d1c79fb825873fc611d03f68df9e1600f092582693ee215b40c4f230",
+          "bytes": 17816
+        },
+        {
+          "path": "src/sdk/oauth-popup.ts",
+          "sha256": "e142a547c02bd19c767ed1eb8139e3534e7ecf88f95766c788713c4f9e71ce18",
+          "bytes": 3647
+        },
+        {
+          "path": "src/sdk/proxy-transport.ts",
+          "sha256": "01c1dcca5525c1a036e03a30b055a0733478489022db00170d44bca1e4824c87",
+          "bytes": 2758
+        },
+        {
+          "path": "src/sdk/support-server.ts",
+          "sha256": "c40d77f3aefb6b1f7de52e9f0cf5d026563b9a248a3ada9fb4eef124371d1770",
+          "bytes": 18843
+        }
+      ]
     }
   ],
   "latestVersions": {
-    "react": "2.1.0",
-    "js": "1.0.0",
-    "server": "1.0.0"
+    "react": "2.2.0",
+    "js": "1.1.0",
+    "server": "1.1.0"
   }
 }

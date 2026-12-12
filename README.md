@@ -6,16 +6,16 @@ AllAuth SDKs for React, Next.js, browser JavaScript and Fetch-compatible servers
 
 | Integration | Package | Verified archive |
 | --- | --- | --- |
-| [React and Next.js](packages/react/README.md) | `@allauth/react` | [2.1.0](releases/archives/allauth-react-2.1.0.tgz) |
-| [Browser JavaScript](packages/js/README.md) | `@allauth/js` | [1.0.0](releases/archives/allauth-js-1.0.0.tgz) |
-| [Server TypeScript](packages/server/README.md) | `@allauth/server` | [1.0.0](releases/archives/allauth-server-1.0.0.tgz) |
+| [React and Next.js](packages/react/README.md) | `@allauth/react` | [2.2.0](releases/archives/allauth-react-2.2.0.tgz) |
+| [Browser JavaScript](packages/js/README.md) | `@allauth/js` | [1.1.0](releases/archives/allauth-js-1.1.0.tgz) |
+| [Server TypeScript](packages/server/README.md) | `@allauth/server` | [1.1.0](releases/archives/allauth-server-1.1.0.tgz) |
 
 Install each package where it runs. Keep the project secret on the server. To use the browser client without React, mount the server proxy at `/api/allauth/*` and call `createAllAuthClient()` in the browser. The [checksums](releases/checksums) cover each version separately.
 
 ## Install React and Next.js
 
 ```sh
-pnpm add https://allauth.co/sdk/allauth-react-2.1.0.tgz lucide-react@0.575.0
+pnpm add https://allauth.co/sdk/allauth-react-2.2.0.tgz lucide-react@0.575.0
 ```
 
 Use compatible React and React DOM versions from the SDK's [peer dependency ranges](packages/react/package.json), and import `@allauth/react/styles.css`. Next.js is needed only for the Next.js adapter.
